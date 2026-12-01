@@ -13,7 +13,7 @@ export const inject = ['tools']
 
 export const Config = z.object({
   outDir: z.string().default('~/tmp/sealed-files').description('Where get writes decrypted files: <outDir>/<id>/<name>.'),
-  publicOrigin: z.string().default('').description('The address people open DSH at, for links to a file (?sealed-files=<id>). Empty uses the address DSH advertises.'),
+  publicOrigin: z.string().default('').description('The address people open the web UI at, for links to a file (?sealed-files=<id>). Empty uses the address the web server advertises.'),
 })
 
 export const PARAMETERS = Object.freeze({
@@ -36,7 +36,7 @@ export const PARAMETERS = Object.freeze({
   additionalProperties: false,
 })
 
-const DESCRIPTION = 'Sealed Files: the end-to-end encrypted file and note panel in the DSH Web UI, with a clipboard for short text. People drop files, notes and snippets there for you, and you put them there for them; everything is encrypted in their browser and only you and their own devices can read it. Each result carries a link to open the item in the panel; send it with your message.'
+const DESCRIPTION = 'Sealed Files: the end-to-end encrypted file and note panel in the web UI, with a clipboard for short text. People drop files, notes and snippets there for you, and you put them there for them; everything is encrypted in their browser and only you and their own devices can read it. Each result carries a link to open the item in the panel; send it with your message.'
 
 const expand = path => resolve(path.replace(/^~(?=$|\/)/, homedir()))
 

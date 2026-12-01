@@ -1015,7 +1015,7 @@ var name = "dsh-sealed-files-tools";
 var inject = ["tools"];
 var Config = Schema.object({
   outDir: Schema.string().default("~/tmp/sealed-files").description("Where get writes decrypted files: <outDir>/<id>/<name>."),
-  publicOrigin: Schema.string().default("").description("The address people open DSH at, for links to a file (?sealed-files=<id>). Empty uses the address DSH advertises.")
+  publicOrigin: Schema.string().default("").description("The address people open the web UI at, for links to a file (?sealed-files=<id>). Empty uses the address the web server advertises.")
 });
 var PARAMETERS = Object.freeze({
   type: "object",
@@ -1036,7 +1036,7 @@ var PARAMETERS = Object.freeze({
   required: ["action"],
   additionalProperties: false
 });
-var DESCRIPTION = "Sealed Files: the end-to-end encrypted file and note panel in the DSH Web UI, with a clipboard for short text. People drop files, notes and snippets there for you, and you put them there for them; everything is encrypted in their browser and only you and their own devices can read it. Each result carries a link to open the item in the panel; send it with your message.";
+var DESCRIPTION = "Sealed Files: the end-to-end encrypted file and note panel in the web UI, with a clipboard for short text. People drop files, notes and snippets there for you, and you put them there for them; everything is encrypted in their browser and only you and their own devices can read it. Each result carries a link to open the item in the panel; send it with your message.";
 var expand = (path) => resolve2(path.replace(/^~(?=$|\/)/, homedir2()));
 function createTool({ getService, outDir, origin }) {
   return {
