@@ -1,10 +1,3 @@
-/**
- * Test stand-in for a sign-in plugin: every /api request is the person named
- * by the browser's `test-person` cookie (default `tester`), scoped the way a
- * real one does it (DSH's `connection/request` hook). Two routes do what the
- * assistant does through its tool: approve a device, put a note, a file or a
- * clipboard snippet in.
- */
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 export const name = 'sealed-files-test-identity'

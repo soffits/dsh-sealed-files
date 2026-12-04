@@ -1,18 +1,3 @@
-/**
- * The transfer engine: a worker the DSH page keeps (shared between every open
- * page of the app where the browser has SharedWorker), so an upload goes on
- * when the person moves to another page, closes the panel or switches tabs.
- * Pages talk to it over one BroadcastChannel (`BUS`):
- *
- *   page -> engine  { type: 'enqueue', files: [File], handles?: [FileSystemFileHandle], space, folder, kind }
- *                   { type: 'cancel', key } · { type: 'resume', key } · { type: 'hello' }
- *   engine -> page  { type: 'state', jobs: [...] }   (after every change, and in answer to hello)
- *
- * Downloads, which the service worker streams, report on the same channel
- * ({ type: 'download', ... }) so one card shows both. Pacing comes from the
- * requests themselves; a Web Lock is held while anything moves, so the
- * browser doesn't freeze the page.
- */
 import { BUS } from './bus.js'
 import { call, idb, loadDevice } from './device.js'
 import { resumeKey, upload } from './upload.js'
@@ -94,7 +79,6 @@ async function enqueue({ files, handles = [], space, folder, kind = 'file' }) {
   publish()
 }
 
-/** Unfinished uploads from before (a reload, a closed tab): resumed at once when the file can be read without asking. */
 async function recover() {
   let own
   try { own = await ensureDevice() } catch { return }
@@ -137,6 +121,5 @@ bus.onmessage = async ({ data }) => {
   return undefined
 }
 
-// A SharedWorker gets connections; a dedicated worker starts at once. Either way the bus is the only way in.
 self.addEventListener?.('connect', event => event.ports?.[0]?.start?.())
 recover()

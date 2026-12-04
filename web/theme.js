@@ -1,8 +1,3 @@
-/**
- * The shell's theme, when framed: DSH defines its colours as CSS variables on
- * its root, so the page copies the ones it uses and follows changes (light,
- * dark, accent). In a tab of its own the page's fallback colours apply.
- */
 const TOKENS = [
   'bg-base', 'bg-layer-1', 'bg-layer-2', 'bg-layer-3', 'bg-overlay', 'bg-mask-1', 'bg-mask-2',
   'border-l1', 'border-l2', 'border-l3', 'label-primary', 'label-secondary', 'label-tertiary', 'label-caption', 'label-primary-inverted',

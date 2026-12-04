@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * Hand Sealed Files a yes or no for a device waiting to be added, from outside
- * the Web page (a chat button through a scheduled job, a script):
- *
- *   dsh-sealed-files-decide --state-dir DIR --device ID --code CODE --yes|--no [--person ID] [--by LABEL]
- *   dsh-sealed-files-decide --state-dir DIR --event < event.json
- *
- * With --event it reads what a dsh-cron-jobs command job gets on stdin
- * ({"events": [{"data": {...}}]}) and takes each event's data:
- * { "choice": "yes"|"no", "person", "payload": { "device", "code" }, "by" }.
- * The plugin applies a decision only while that device is pending with that code.
- */
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'

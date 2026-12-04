@@ -1,13 +1,3 @@
-/**
- * The age v1 file format (https://age-encryption.org/v1), the parts this
- * plugin needs: an X25519 recipient stanza, the header and its MAC, and the
- * STREAM payload addressed chunk by chunk, so a file can be encrypted in
- * resumable pieces and read from any offset. Every stored file is a normal
- * age file that `age -d` opens.
- *
- * Pure: runs in the page, the service worker and Node. Bulk ChaCha20-Poly1305
- * can be swapped for a faster one (`setChunkCipher`), with the same inputs.
- */
 import { base64nopad, bech32, chacha20poly1305, hkdf, hmac, sha256, x25519 } from './vendor.js'
 
 export const CHUNK = 64 * 1024
@@ -23,7 +13,6 @@ const decoder = new TextDecoder()
 
 let chunkCipher = { seal: (key, nonce, data) => chacha20poly1305(key, nonce).encrypt(data), open: (key, nonce, data) => chacha20poly1305(key, nonce).decrypt(data) }
 
-/** Use another ChaCha20-Poly1305 for payload chunks (Node's native one on the server). */
 export function setChunkCipher(cipher) { chunkCipher = cipher }
 
 export function random(n) {
@@ -39,14 +28,10 @@ const concat = (...parts) => {
 }
 export { concat }
 
-/** Number of payload chunks for a plaintext size; an empty file still has one (empty, final) chunk. */
 export const chunkCount = size => (size === 0 ? 1 : Math.ceil(size / CHUNK))
-/** Payload bytes (after the 16-byte nonce) for a plaintext size. */
 export const payloadSize = size => size + chunkCount(size) * TAG
-/** Plaintext length of chunk `i` of a file of `size` bytes. */
 export const chunkLength = (size, i) => Math.min(CHUNK, size - i * CHUNK)
 
-/** STREAM nonce: 11-byte big-endian counter, then 1 for the final chunk. */
 export function chunkNonce(i, last) {
   const nonce = new Uint8Array(12)
   let n = i
@@ -59,14 +44,12 @@ export const payloadKey = (fileKey, nonce) => hkdf(sha256, fileKey, nonce, encod
 export const sealChunk = (key, i, last, plaintext) => chunkCipher.seal(key, chunkNonce(i, last), plaintext)
 export const openChunk = (key, i, last, ciphertext) => chunkCipher.open(key, chunkNonce(i, last), ciphertext)
 
-/** age recipient string (age1…) for a raw X25519 public key, and back. */
 export const encodeRecipient = pub => bech32.encode('age', bech32.toWords(pub), false)
 export function decodeRecipient(s) {
   const { prefix, words } = bech32.decode(s, false)
   if (prefix !== 'age') throw new Error('not an age X25519 recipient')
   return Uint8Array.from(bech32.fromWords(words))
 }
-/** age identity string (AGE-SECRET-KEY-1…) for a raw X25519 private key, and back. */
 export const encodeIdentity = priv => bech32.encode('age-secret-key-', bech32.toWords(priv), false).toUpperCase()
 export function decodeIdentity(s) {
   const { prefix, words } = bech32.decode(s.toLowerCase(), false)
@@ -81,10 +64,6 @@ function wrapLines(b64) {
   return lines
 }
 
-/**
- * An age header with one X25519 stanza wrapping `fileKey` to `recipientPub`, MAC included.
- * @returns {Uint8Array} the header bytes, ending with the MAC line's newline
- */
 export function encodeHeader(fileKey, recipientPub) {
   const ephemeral = x25519.utils.randomSecretKey()
   const share = x25519.getPublicKey(ephemeral)
@@ -97,12 +76,6 @@ export function encodeHeader(fileKey, recipientPub) {
   return concat(macInput, encoder.encode(` ${base64nopad.encode(mac)}\n`))
 }
 
-/**
- * Parse an age header at the start of `bytes`.
- * @returns {{ stanzas: { type: string, args: string[], body: Uint8Array }[], macInput: Uint8Array, mac: Uint8Array, length: number } | null}
- *   null when `bytes` ends before the header does
- * @throws on a malformed header
- */
 export function parseHeader(bytes) {
   const stanzas = []
   let at = 0
@@ -141,10 +114,6 @@ export function parseHeader(bytes) {
   }
 }
 
-/**
- * The file key from a parsed header, for the X25519 identity `priv`, with the header MAC checked.
- * @throws when no stanza is for this identity or the MAC is wrong
- */
 export function unwrapFileKey(header, priv) {
   const pub = x25519.getPublicKey(priv)
   for (const stanza of header.stanzas) {
@@ -172,10 +141,6 @@ export function equalBytes(a, b) {
   return diff === 0
 }
 
-/**
- * Which ciphertext bytes hold plaintext [start, end] (inclusive) of a file whose payload starts at `payloadAt`
- * (header length + 16) and whose plaintext is `size` bytes.
- */
 export function cipherSpan(payloadAt, size, start, end) {
   const first = Math.floor(start / CHUNK)
   const last = Math.floor(end / CHUNK)

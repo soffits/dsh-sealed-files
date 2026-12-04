@@ -1,9 +1,3 @@
-/**
- * Media types by file extension, for files whose type wasn't given (put by the assistant, or a browser that sent
- * none). A phone's share sheet picks its apps by this type (Photos for an image, players for a video). It does
- * not bring up Books or reader apps for a book: WebKit hands a web page's shared file over as data, not as a file,
- * and those apps take files only; a book reaches them through Save to Files.
- */
 const BY_EXTENSION = {
   epub: 'application/epub+zip', pdf: 'application/pdf', mobi: 'application/x-mobipocket-ebook', azw3: 'application/vnd.amazon.ebook', fb2: 'application/x-fictionbook+xml',
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', avif: 'image/avif', bmp: 'image/bmp', svg: 'image/svg+xml',
@@ -20,7 +14,6 @@ const GENERIC = 'application/octet-stream'
 
 export const typeByName = name => BY_EXTENSION[/\.([a-z0-9]+)$/i.exec(name ?? '')?.[1]?.toLowerCase() ?? ''] ?? GENERIC
 
-/** The type to use for a file: the one stored, unless it says nothing, then the one its name gives. */
 export function typeOf(name, stored = '') {
   const base = String(stored).split(';')[0].trim()
   return base && base !== GENERIC ? base : typeByName(name)

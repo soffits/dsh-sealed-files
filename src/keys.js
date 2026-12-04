@@ -1,7 +1,3 @@
-/**
- * The assistant's side of the crypto: its age identity on disk, the pairwise
- * key with each device, and Node's native ChaCha20-Poly1305 for bulk chunks.
- */
 import { createCipheriv, createDecipheriv } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -22,7 +18,6 @@ setChunkCipher({
   },
 })
 
-/** Read the identity file, or make one (mode 600) when it is missing. */
 export function loadIdentity(file) {
   if (!existsSync(file)) {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
@@ -40,7 +35,6 @@ export function loadIdentity(file) {
     priv,
     pub,
     recipient: encodeRecipient(pub),
-    /** The AES-GCM key shared with the device whose X25519 public key is `devicePub` (cached). */
     async pairKey(devicePub) {
       const id = Buffer.from(devicePub).toString('base64')
       let key = pairKeys.get(id)

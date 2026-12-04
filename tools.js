@@ -1,8 +1,3 @@
-/**
- * The assistant's Sealed Files tool. A separate plugin entry from the service
- * (index.js), so reloading that row never unregisters the tool: the service
- * is looked up as `sealedFiles` at call time.
- */
 import { homedir } from 'node:os'
 import { resolve } from 'node:path'
 import z from '@deepseek-ai/schemastery'

@@ -1,4 +1,3 @@
-/* Colours come from DSH's theme tokens when framed (web/theme.js); the fallbacks are for a tab of its own. */
 :root {
   --bg: var(--dsw-alias-bg-base, #fff);
   --layer: var(--dsw-alias-bg-layer-1, #f5f5f6);
@@ -125,7 +124,6 @@ textarea.text { min-height: 40vh; resize: vertical; line-height: 1.5; }
 .btn.alert { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg)); }
 .badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; pointer-events: none; }
 
-/* The clipboard: a send box and the snippets, text in full. */
 .clip { max-width: 960px; margin: 4px auto 12px; padding: 0 8px; }
 .clip-head { color: var(--muted); font-size: 13px; font-weight: 600; margin: 4px 4px 6px; }
 .clip-compose { display: flex; gap: 8px; align-items: flex-end; }

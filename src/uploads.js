@@ -1,12 +1,3 @@
-/**
- * Resumable uploads. A device starts one with the age header it made for the
- * assistant (sealed, so it arrives as sent), then sends the encrypted chunks
- * in numbered parts, a few at a time, each written at its place in one
- * preallocated file. A part counts only once all its chunks decrypt, so a
- * part that broke off or was changed on the way is simply sent again; what
- * is missing is always known from the bitmap on disk, across reloads and
- * restarts. Finishing moves the file into place: nothing is joined or copied.
- */
 import { mkdir, open, readdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CHUNK_CT, NONCE_BYTES, chunkCount, parseHeader, payloadSize } from '../web/age.js'
@@ -33,7 +24,6 @@ export async function createUploads({ dir, store, identity, limits, uploadDays, 
 
   const fail = (status, message) => Object.assign(new Error(message), { status })
   const saving = new Map()
-  /** Saved one at a time per upload (parts arrive in parallel), through a temporary file, so meta.json is always whole. */
   function saveMeta(meta) {
     const write = async () => {
       const file = join(root, meta.id, 'meta.json')
@@ -74,7 +64,6 @@ export async function createUploads({ dir, store, identity, limits, uploadDays, 
     return total
   }
 
-  /** Check the limits for `bytes` more, refusing with a reason. */
   async function makeRoom(bytes) {
     if (bytes > limits.maxFileBytes + 1024 * 1024) throw fail(413, 'file-too-large')
     const used = (await store.usedBytes()) + (await reservedBytes())
@@ -83,9 +72,6 @@ export async function createUploads({ dir, store, identity, limits, uploadDays, 
     if (disk.bavail * disk.bsize - bytes < limits.minFreeBytes) throw fail(507, 'disk-full')
   }
 
-  /**
-   * @param {{ space: string, folder: string, size: number, prefix: Uint8Array }} request
-   */
   async function start(person, device, { space, folder, size, prefix }) {
     if (!store.canSee(person, space)) throw fail(403, 'no such space')
     const where = cleanFolder(folder ?? '')
@@ -118,7 +104,6 @@ export async function createUploads({ dir, store, identity, limits, uploadDays, 
 
   const status = meta => ({ id: meta.id, size: meta.size, parts: meta.received.length, missing: meta.received.flatMap((ok, n) => (ok ? [] : [n])) })
 
-  /** Take part `n` from `body` (a byte stream). Resolves once it is checked and written. */
   async function part(device, id, n, body) {
     const meta = owned(id, device)
     if (!Number.isInteger(n) || n < 0 || n >= meta.received.length) throw fail(400, 'bad part')
@@ -149,7 +134,6 @@ export async function createUploads({ dir, store, identity, limits, uploadDays, 
     return { ok: true }
   }
 
-  /** Move a complete upload into place as an item described by `about`. */
   async function finish(device, id, about) {
     const meta = owned(id, device)
     if (meta.received.some(ok => !ok)) throw fail(409, 'parts missing')
@@ -208,7 +192,6 @@ export async function createUploads({ dir, store, identity, limits, uploadDays, 
     cancel,
     sweep,
     status: (device, id) => status(owned(id, device)),
-    /** This device's unfinished uploads. */
     listFor: device => [...metas.values()].filter(meta => meta.device === device.id).map(meta => ({ ...status(meta), space: meta.space, folder: meta.folder, created: meta.created })),
     reservedBytes,
     makeRoom,

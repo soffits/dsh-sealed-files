@@ -1,18 +1,3 @@
-/**
- * The routes under DSH's `/api` (exact Fetch routes, so DSH admits the browser
- * first and the sign-in plugin's `requestIdentity` names the person):
- *
- *   GET  /api/sealed-files/whoami   the assistant's public key; whether this sign-in maps to a person
- *   POST /api/sealed-files/enroll   a new device's public key (its name sealed)
- *   POST /api/sealed-files/call     every other operation, sealed both ways with the device's pair key
- *   POST /api/sealed-files/part     ?d=&u=&n=  one encrypted upload part, streamed
- *   GET  /api/sealed-files/blob     ?d=&id=    an item's ciphertext, with Range
- *   GET  /api/sealed-files/waiting  how many of this person's devices wait to be approved (for the sidebar badge)
- *   GET  /api/sealed-files/events   a Server-Sent Events stream: "something you see changed"
- *
- * In plain text these carry only public keys, random ids, sizes and
- * ciphertext; names, the file list and keys travel sealed.
- */
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { Readable } from 'node:stream'
@@ -28,10 +13,8 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 const refuse = (status, code) => json(status, { error: code })
 
 export function createApiRoutes({ service, identity, version }) {
-  // `version()` is read per request, so an update in place reports itself at once.
   const seen = new Map()
 
-  /** A nonce is good once within the window. */
   function fresh(envelope) {
     const now = Date.now()
     if (!Number.isFinite(envelope.t) || Math.abs(now - envelope.t) > WINDOW_MS) return false
@@ -45,7 +28,6 @@ export function createApiRoutes({ service, identity, version }) {
   const current = () => service()
   const personOf = svc => svc.people.current(identity())
 
-  /** The person and their device for a request that names one, or a refusal. */
   function deviceOf(svc, person, id, { approved = true } = {}) {
     if (person === null) return { refusal: refuse(403, 'not-mapped') }
     const device = typeof id === 'string' ? svc.store.device(id) : null
@@ -68,7 +50,6 @@ export function createApiRoutes({ service, identity, version }) {
 
   const whoami = guarded(async (request, svc) => json(200, { mapped: personOf(svc) !== null, assistant: { pub: b64.encode(svc.identity.pub), recipient: svc.identity.recipient }, version: version() }))
 
-  // A count only: that a device asked to join is plain on the wire already (its enrollment request).
   const waiting = guarded(async (request, svc) => {
     const person = personOf(svc)
     if (person === null) return json(200, { count: 0 })
@@ -153,7 +134,7 @@ export function createApiRoutes({ service, identity, version }) {
         stop = () => { off(); clearInterval(beat) }
         request.signal?.addEventListener('abort', () => {
           stop()
-          try { controller.close() } catch { /* closed */ }
+          try { controller.close() } catch { }
         }, { once: true })
       },
       cancel() { stop() },
@@ -172,7 +153,6 @@ export function createApiRoutes({ service, identity, version }) {
   ]
 }
 
-/** `[start, end]` for a single-range header, null without one, 'unsatisfiable' when it can't be served. */
 export function parseRange(header, size) {
   if (typeof header !== 'string' || header.trim() === '') return null
   const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim())

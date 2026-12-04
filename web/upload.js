@@ -1,10 +1,3 @@
-/**
- * Sending a file: it is encrypted here to the assistant's pinned key, chunk by
- * chunk, and sent in numbered parts a few at a time. The file key and nonce
- * of an unfinished upload are kept on this device, sealed under its pair key,
- * so the same file picked again after a reload, a lost connection or a
- * restart produces the same bytes and only the missing parts are sent.
- */
 import { FILE_KEY_BYTES, NONCE_BYTES, concat, encodeHeader, payloadKey, random, sealChunk, chunkCount } from './age.js'
 import { b64 } from './seal.js'
 import { sha256 } from './vendor.js'
@@ -14,16 +7,11 @@ import { PARTS_IN_FLIGHT, PART_BYTES, PART_CHUNKS, TEXT_TYPE, partCount } from '
 const RETRIES = 6
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 
-/** What identifies "the same file, to the same place" across reloads. */
 export function resumeKey(device, file, space, folder) {
   const text = [device.id, space, folder, file.name, file.size, file.lastModified ?? 0].join('\n')
   return b64.encode(sha256(new TextEncoder().encode(text)).subarray(0, 16))
 }
 
-/**
- * Send `file` (a File or Blob with a name) to `space`/`folder`. `onProgress(sentBytes, totalBytes)`.
- * `keep` is stored with the resume record (a file handle, say). Resolves with the new item; rejects after repeated failures (the upload stays resumable) or when `signal` aborts.
- */
 export async function upload(device, file, { space, folder, kind = 'file', keep = {}, onProgress = () => {}, signal }) {
   const key = resumeKey(device, file, space, folder)
   let record = await idb.get('uploads', key)
@@ -100,7 +88,6 @@ export async function upload(device, file, { space, folder, kind = 'file', keep 
   return item
 }
 
-/** Forget an unfinished upload, here and on the Host. */
 export async function cancelUpload(device, id) {
   await call(device, 'upload.cancel', { id }).catch(() => {})
   for (const key of await idb.keys('uploads')) {

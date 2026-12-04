@@ -1,8 +1,3 @@
-/**
- * The person's devices: this one (rename, remove), the others, and devices
- * waiting to be added, which an added device can approve after comparing the
- * code the new one shows.
- */
 import { t, when } from './i18n.js'
 import { ask, confirmed, el, icon, sheet } from './ui.js'
 import { forgetDevice } from './device.js'

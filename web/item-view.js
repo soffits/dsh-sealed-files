@@ -1,14 +1,8 @@
-/**
- * One item opened: its preview (decrypted by the service worker as it is
- * read, so a video seeks and a large file never sits in memory), what is
- * known about it, and what can be done with it.
- */
 import { streamUrl } from './device.js'
 import { typeOf } from './types.js'
 import { bytes, dateTime, t, when } from './i18n.js'
 import { ask, confirmed, copyText, el, icon, sheet, toast } from './ui.js'
 
-/** Phones save through the share sheet (Save to Files, Save Image), which must open within the tap: small files are fetched as the item opens. */
 const SHARE_LIMIT = 50 * 1024 * 1024
 const phone = () => /iPhone|iPad|Android/.test(navigator.userAgent)
 const canShare = () => phone() && typeof navigator.canShare === 'function'
@@ -65,18 +59,15 @@ export function openItem(app, item) {
       return
     }
     if (phone()) {
-      // The browser's own download prompt: a navigation answered as an attachment leaves this page in place.
       location.assign(streamUrl(current.id, true))
       return
     }
-    // A navigation inside the worker's scope, answered as an attachment: the browser's own downloader takes the stream.
     const frame = el('iframe', { src: streamUrl(current.id, true), hidden: true, title: current.name })
     document.body.append(frame)
     setTimeout(() => frame.remove(), 120_000)
   }
 
   function copy(current) {
-    // The write starts within the tap and the text follows (see copyText), or Safari refuses it.
     const text = opened.then(() => checked(streamUrl(current.id))).then(r => r.text())
     copyText(text).then(() => toast(t('copied')), () => toast(t('clip.copyFailed')))
   }
@@ -100,7 +91,6 @@ export function openItem(app, item) {
   return s
 }
 
-/** A fetch of a stream URL that refuses an error answer instead of handing its text on as the file. */
 async function checked(url) {
   const response = await fetch(url)
   if (!response.ok) throw new Error((await response.text().catch(() => '')) || `HTTP ${response.status}`)

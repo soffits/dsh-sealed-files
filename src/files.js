@@ -1,15 +1,9 @@
-/**
- * age files on disk, from the Host's side: reading an item's file key,
- * checking uploaded chunks, and encrypting or decrypting whole files as
- * streams (for the assistant's own puts and gets, and for previews).
- */
 import { open } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { CHUNK, CHUNK_CT, NONCE_BYTES, FILE_KEY_BYTES, chunkCount, encodeHeader, openChunk, parseHeader, payloadKey, payloadSize, random, sealChunk, unwrapFileKey } from '../web/age.js'
 
 const HEADER_READ = 64 * 1024
 
-/** The file key, payload nonce and payload offset of an age file for identity `priv`. */
 export async function readKey(path, priv) {
   const handle = await open(path, 'r')
   try {
@@ -21,7 +15,6 @@ export async function readKey(path, priv) {
   }
 }
 
-/** The same, from the first bytes of a file (its header and nonce at least). */
 export function keyOfPrefix(bytes, priv) {
   const header = parseHeader(bytes)
   if (header === null || bytes.length < header.length + NONCE_BYTES) throw new Error('incomplete age header')
@@ -30,12 +23,10 @@ export function keyOfPrefix(bytes, priv) {
   return { fileKey, nonce, payloadAt: header.length + NONCE_BYTES, key: payloadKey(fileKey, nonce) }
 }
 
-/** Check that `buffer` holds chunks first.. of a file whose last chunk index is `final`. Throws on the first bad one. */
 export function verifyChunks(key, first, final, buffer) {
   for (let at = 0, i = first; at < buffer.length; at += CHUNK_CT, i++) openChunk(key, i, i === final, buffer.subarray(at, Math.min(at + CHUNK_CT, buffer.length)))
 }
 
-/** Plaintext of an age file, chunk by chunk (each checked). */
 export async function* decryptFile(path, priv, size) {
   const { key, payloadAt } = await readKey(path, priv)
   const final = chunkCount(size) - 1
@@ -54,10 +45,6 @@ export async function* decryptFile(path, priv, size) {
   yield openChunk(key, index, true, pending)
 }
 
-/**
- * Encrypt plaintext pieces (any sizes, `size` bytes in all) to `recipientPub` into a new file at `dest`.
- * @returns {Promise<{ cipherSize: number, payloadAt: number }>}
- */
 export async function encryptToFile(pieces, size, dest, recipientPub) {
   const fileKey = random(FILE_KEY_BYTES)
   const nonce = random(NONCE_BYTES)

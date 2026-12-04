@@ -1,9 +1,3 @@
-/**
- * What the assistant does with Sealed Files through its tool: see what
- * arrived, read a file, note or clipboard snippet, put one in, tidy up, and add or remove
- * devices. It holds the key every file is encrypted to, so it reads and
- * writes directly, without a device.
- */
 import { createReadStream } from 'node:fs'
 import { mkdir, open, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -27,11 +21,8 @@ export function createAssistant({ service, outDir, origin }) {
     return space
   }
 
-  // No text in what the assistant sees of an item: snippets and notes are often passwords and codes, and anything
-  // here lands in the model's context and session log. Text comes only from get, into context or to a file.
   const view = item => ({ ...service.itemView(item), ...(item.kind === SNIPPET || item.kind === 'text' ? { hasText: true } : {}), link: link(item.id), unseen: !item.seenByAssistant })
 
-  /** Decrypts an item to path, chunk by chunk so a large file never sits in memory whole; 0600, new folders 0700. */
   async function writeOut(item, path) {
     await mkdir(dirname(path), { recursive: true, mode: 0o700 })
     let size = 0

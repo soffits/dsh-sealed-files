@@ -1,17 +1,3 @@
-/**
- * The service worker (built into web/sw.js as a classic script): it answers
- * /sealed-files/app/stream/<id> by fetching only the ciphertext chunks a
- * request needs, decrypting them here and answering with the plaintext, Range
- * and all. So <video> seeks, <img> and PDFs show, and downloads stream to
- * disk, with nothing decrypted ever leaving the device. The URL carries only
- * the random id; the name and type come from this device's own store.
- *
- * Its key for an item comes from the page that shows it, as plain bytes (the
- * page asks the Host and hands it over before using a stream URL), or from an
- * open page when the worker was restarted since. The device's own keys stay
- * with the page: WebKit can't read CryptoKeys from IndexedDB inside a service
- * worker, so reading them here works only in some browsers and is the last try.
- */
 import { CHUNK, CHUNK_CT, cipherSpan, openChunk, payloadKey } from './age.js'
 import { b64 } from './seal.js'
 import { api, call, idb, loadDevice } from './device.js'
@@ -21,7 +7,6 @@ import { typeOf } from './types.js'
 const bus = new BroadcastChannel(BUS)
 
 const STREAM = '/sealed-files/app/stream/'
-/** Types shown in place; anything else is only ever downloaded, so no file can run as a page of this origin. */
 const INLINE = /^(image\/(png|jpeg|gif|webp|avif|heic|heif|bmp)|video\/[\w.+-]+|audio\/[\w.+-]+|application\/pdf|text\/plain)$/
 const keys = new Map()
 
@@ -35,14 +20,12 @@ self.addEventListener('message', (event) => {
   }
 })
 
-/** An item's key as a page hands it over: `{ id, device, fileKey, nonce, payloadAt, size, type, name }`. */
 function remember(item) {
   const entry = { ...item, key: payloadKey(b64.decode(item.fileKey), b64.decode(item.nonce)) }
   keys.set(item.id, entry)
   return entry
 }
 
-/** Ask the open pages of this app for an item's key; the first that answers wins. */
 async function fromPages(id) {
   const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
   const item = await new Promise((done) => {
@@ -60,7 +43,6 @@ async function fromPages(id) {
   return item ? remember(item) : null
 }
 
-/** The device's stored keys, where this browser lets a service worker read them. */
 async function fromStoredDevice(id) {
   const device = await loadDevice().catch(() => null)
   if (!device?.id || !device.pairKey) return null
@@ -100,14 +82,12 @@ async function answer(request, url, id) {
   const inline = !download && INLINE.test(type)
   const size = entry.size
   const headers = {
-    // An attachment keeps its real type too, so a phone offers the right apps for it (Books for an EPUB).
     'content-type': type === 'text/plain' ? 'text/plain; charset=utf-8' : type,
     'content-disposition': disposition(inline ? 'inline' : 'attachment', name),
     'accept-ranges': 'bytes',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
   }
-  // A decrypted file shown in place never runs as a page of this origin; downloads aren't rendered (and a sandboxed one is refused).
   if (inline && type !== 'application/pdf') headers['content-security-policy'] = "sandbox; default-src 'none'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'unsafe-inline'"
   if (size === 0) return new Response(null, { status: 200, headers: { ...headers, 'content-length': '0' } })
   const asked = parseRange(request.headers.get('range'), size)
@@ -116,13 +96,10 @@ async function answer(request, url, id) {
   headers['content-length'] = String(end - start + 1)
   if (asked !== null) headers['content-range'] = `bytes ${start}-${end}/${size}`
   if (request.method === 'HEAD') return new Response(null, { status: asked ? 206 : 200, headers })
-  // Not tied to the request's signal: a navigation that turns into a download ends that signal while the download goes on.
   const report = download ? downloadReport(`dl-${id}-${Date.now()}`, name, end - start + 1) : null
   return new Response(plaintext(id, entry, start, end, report), { status: asked ? 206 : 200, headers })
 }
 
-/** Plaintext bytes [start, end] as a stream, fetched and decrypted a chunk at a time. */
-/** A download's progress on the bus, for the transfers card: every 16 chunks and at the end. */
 function downloadReport(key, name, size) {
   let sent = 0
   let count = 0

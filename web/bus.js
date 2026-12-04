@@ -1,11 +1,6 @@
-/** The channel between the pages, the transfer engine and the service worker. */
 export const BUS = 'sealed-files'
 export const ENGINE = 'transfers.js'
 
-/**
- * Start (or join) the transfer engine for this browser. A SharedWorker is one engine for every open page; without
- * SharedWorker only the top page starts a dedicated one, so a framed panel never makes a second.
- */
 export function startEngine(appUrl) {
   const url = new URL(ENGINE, appUrl)
   if (typeof SharedWorker === 'function') return new SharedWorker(url, { type: 'module', name: BUS })
@@ -13,10 +8,6 @@ export function startEngine(appUrl) {
   return null
 }
 
-/**
- * A channel to the engine that holds messages until the engine has answered once: a BroadcastChannel delivers only
- * to listeners already there, and the engine may still be starting.
- */
 export function engineLink() {
   const channel = new BroadcastChannel(BUS)
   let ready = false

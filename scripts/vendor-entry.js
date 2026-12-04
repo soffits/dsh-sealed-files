@@ -1,4 +1,3 @@
-// The audited primitives the page and the format code use, bundled into web/vendor.js by scripts/build.mjs.
 export { chacha20poly1305 } from '@noble/ciphers/chacha.js'
 export { x25519 } from '@noble/curves/ed25519.js'
 export { hkdf } from '@noble/hashes/hkdf.js'

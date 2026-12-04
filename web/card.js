@@ -1,12 +1,3 @@
-/**
- * The transfers card: a small card in the corner of every page while files
- * move, like a cloud drive's. A header with what is happening and the time
- * left, one row per file (name, bar, cancel, continue), collapsible to the
- * header, lingering a few seconds after the last one ends. On phone widths it
- * is a strip above the bottom of the screen. Fed by the engine and the
- * service worker over the bus; `onPick(job)` asks the page to pick a file
- * again (resuming where the browser can't keep a file handle).
- */
 import { engineLink } from './bus.js'
 
 const LINGER = 6000
@@ -16,7 +7,6 @@ export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {
   const bus = link.channel
   let uploads = []
   const downloads = new Map()
-  /** The person's own choice; until they make one, phones show only the header unless something needs them. */
   let chosen = null
   const narrow = matchMedia('(max-width: 640px)')
   let dismissedAt = 0
@@ -133,7 +123,6 @@ export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {
     onChange({ active, fraction: total === 0 ? 0 : moving.reduce((n, j) => n + j.sent, 0) / total })
   }
 
-  /** Asking to read the file again needs this page and a press, so it happens here, not in the engine. */
   async function resume(job) {
     const record = await new Promise((done) => {
       const request = indexedDB.open('sealed-files', 1)
@@ -157,7 +146,6 @@ export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {
   const tick = setInterval(() => { if (jobs().some(j => j.status === 'sending')) draw() }, 5000)
 
   return {
-    /** Whether leaving the page now would stop an upload that can't pick itself up again. */
     wouldLose: () => uploads.some(j => (j.status === 'sending' || j.status === 'queued') && !j.resumable),
     send: message => link.send(message),
     dispose() { clearInterval(tick); link.close(); node.remove() },

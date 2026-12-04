@@ -1,8 +1,3 @@
-/**
- * Sealed Files as one service: the store, uploads, the assistant's key, device
- * enrollment and the operations a device may run. The routes (src/api.js) and
- * the assistant's tool (tools.js, through src/assistant.js) both go through it.
- */
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { b64, deviceIdOf, openBytes, pairingCode } from '../web/seal.js'
@@ -26,7 +21,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
   const keyCache = new Map()
   const textCache = new Map()
 
-  /** Who did a roster change from a page: the device it came from. */
   const byDevice = device => ({ kind: 'device', person: device.person, device: device.id, name: device.name })
 
   const nameOf = person => (person === ASSISTANT ? null : people.all().find(p => p.id === person)?.name ?? person)
@@ -46,7 +40,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     }
   }
 
-  /** Encrypt bytes to the assistant's key and add them as an item from `from` (a person id or the assistant). */
   async function addFile(pieces, size, { space, folder = '', name, type, kind, from }) {
     const where = cleanFolder(folder)
     const clean = cleanName(name)
@@ -63,17 +56,13 @@ export async function createService({ config, limits, stateDir, identityFile, of
   const pad = n => String(n).padStart(2, '0')
   const localStamp = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-  /** A note: text stored as a file. */
   function addNote(from, { text, space, folder, title }) {
     if (typeof text !== 'string' || text === '') throw fail(400, 'no text')
     const bytes = Buffer.from(text, 'utf8')
-    // An untitled note is named by when it was made, never by its text: a one-line note is often a password, and
-    // a name shows in every list.
     const name = cleanName(title) ?? `${localStamp(new Date())}.txt`
     return addFile([bytes], bytes.length, { space, folder, name: /\.[a-z0-9]+$/i.test(name) ? name : `${name}.txt`, type: TEXT_TYPE, kind: 'text', from })
   }
 
-  /** A clipboard snippet: short text with a short life. Its text stays in its encrypted file, never in the index. */
   function addSnippet(from, { text, space }) {
     if (typeof text !== 'string' || text.trim() === '') throw fail(400, 'no text')
     if (text.length > SNIPPET_CHARS) throw fail(400, 'snippet-too-long')
@@ -81,10 +70,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     return addFile([bytes], bytes.length, { space, name: 'snippet.txt', type: TEXT_TYPE, kind: SNIPPET, from })
   }
 
-  /**
-   * The text a list shows for an item: a snippet's whole text, a note's first PREVIEW_CHARS characters. Read from its
-   * encrypted file (only the chunks needed) and kept in memory, never written down in the clear.
-   */
   async function shownText(item) {
     let text = textCache.get(item.id)
     if (text === undefined) {
@@ -106,14 +91,12 @@ export async function createService({ config, limits, stateDir, identityFile, of
 
   const readable = item => shownText(item).catch((error) => { logger.warn('could not read %s: %s', item.id, error.message); return '' })
 
-  /** An item as a page or the assistant sees it: a snippet with its text, a note with its preview. */
   async function fullView(item) {
     if (item.kind === SNIPPET) return { ...itemView(item), text: await readable(item) }
     if (item.kind === 'text') return { ...itemView(item), preview: (await readable(item)).slice(0, PREVIEW_CHARS) }
     return itemView(item)
   }
 
-  /** What a page may know about an item. */
   const itemView = item => ({
     id: item.id,
     space: item.space,
@@ -138,7 +121,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     ...(device.status === 'pending' ? { code: device.code } : {}),
   })
 
-  /** A new device asks to be added: `pub` is its X25519 key, `name` sealed under the pair key. */
   async function enroll(person, { pub, name }) {
     let devicePub
     try {
@@ -184,7 +166,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     return value
   }
 
-  /** `by` says who approved, as the roster log writes it. */
   async function approve(id, by) {
     const device = store.device(id)
     if (device === null) throw fail(404, 'no such device')
@@ -194,10 +175,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     return deviceView(await store.putDevice({ ...rest, status: 'approved', approvedAt: Date.now(), approvedBy }, { event: 'approve', by }))
   }
 
-  /**
-   * A yes or no to a pending device from outside the Web page being paired (a chat button, a command): it counts
-   * only for the device and code it names, for that person, while the device is still pending.
-   */
   async function decide({ device: id, code, choice, person, by }) {
     const device = store.device(String(id))
     if (device === null || device.status !== 'pending') return { applied: false, reason: 'not pending' }
@@ -209,7 +186,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     return { applied: true, removed: device.id }
   }
 
-  /** The operations a device runs through its sealed channel. */
   const operations = {
     status: ({ device, person }) => ({ status: device.status, assistantName: config.assistantName, person: { id: person.id, name: person.name }, device: { id: device.id, name: device.name } }),
     index: async ({ person, device }) => ({
@@ -304,7 +280,6 @@ export async function createService({ config, limits, stateDir, identityFile, of
     deviceView,
     fileKey,
     nameOf,
-    /** Run a device operation; `device` is the roster entry, `person` its owner. */
     async run(op, context) {
       const handler = Object.hasOwn(operations, op) ? operations[op] : undefined
       if (handler === undefined) throw fail(400, 'unknown operation')

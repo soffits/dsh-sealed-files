@@ -1,10 +1,3 @@
-/**
- * The Sealed Files page: sets this device up (or finds it), then shows the
- * person's spaces and folders with the clipboard on top, sends files, notes
- * and snippets, and opens items. The file list arrives sealed for this device
- * and is redrawn whenever the Host's change stream says something this person
- * sees changed.
- */
 import { b64, deviceIdOf, pairingCode } from './seal.js'
 import { api, call, createDevice, forgetDevice, guessName, idb, loadDevice, saveDevice, sealName } from './device.js'
 import { bytes, loadWords, t, when } from './i18n.js'
@@ -33,7 +26,6 @@ async function boot() {
   await navigator.serviceWorker.register('./sw.js', { scope: './' })
   await navigator.serviceWorker.ready
   if (!navigator.serviceWorker.controller) {
-    // The first visit: the worker takes this page over once it is active.
     await new Promise((done) => {
       navigator.serviceWorker.addEventListener('controllerchange', done, { once: true })
       setTimeout(done, 4000)
@@ -122,7 +114,6 @@ async function refreshStatus() {
     if (status.status !== 'approved') return pendingScreen()
     await refresh()
   } catch (error) {
-    // A device the Host no longer knows (removed, or expired while pending) starts over.
     if (error.status === 403 && (error.code === 'unknown-device')) {
       await forgetDevice()
       return location.reload()
@@ -132,7 +123,6 @@ async function refreshStatus() {
 }
 
 let refreshing = null
-/** Follow the Host's change stream; framed in DSH, the page around relays it (one stream per page). */
 function follow() {
   const changed = () => {
     if (state.index === null) refreshStatus()
@@ -173,12 +163,10 @@ async function refresh() {
   return refreshing.promise
 }
 
-/** An item's key for this device's service worker, as plain bytes the page got from the Host. */
 async function itemKey(id) {
   return { ...(await call(state.device, 'key', { id })), id, device: state.device.id }
 }
 
-/** Hand the service worker an item's key before any of its stream URLs is used. */
 async function prepare(id) {
   const worker = navigator.serviceWorker.controller
   if (!worker) throw new Error(t('noWorker'))
@@ -191,15 +179,13 @@ async function prepare(id) {
   })
 }
 
-// The service worker asks an open page for a key it lost (it was stopped and started again since).
 navigator.serviceWorker?.addEventListener('message', async (event) => {
   if (event.data?.type !== 'need-item' || !event.ports[0]) return
   let item = null
-  try { if (state.device?.id && state.index) item = await itemKey(event.data.id) } catch { /* not this person's file */ }
+  try { if (state.device?.id && state.index) item = await itemKey(event.data.id) } catch { }
   event.ports[0].postMessage({ item })
 })
 
-/** What the service worker needs to name a file it streams, kept on this device only. */
 const remember = item => idb.put('meta', item.id, { name: item.name, type: item.type, size: item.size })
 
 const spaceLabel = space => (space.own ? t('space.own') : space.shared ? t('space.shared') : t('space.person', { name: space.id }))
@@ -218,7 +204,6 @@ const errorText = error => (['file-too-large', 'store-full', 'disk-full', 'not-a
   ? t(`error.${error.code ?? error.message}`, { max: bytes(state.index?.limits.maxFileBytes ?? 0) })
   : t('error', { error: error.message }))
 
-/** Scroll to a snippet a link pointed at and mark it for a moment. */
 function highlight(id) {
   const node = root.querySelector(`.clip-item[data-id="${id}"]`)
   if (!node) return
@@ -287,7 +272,6 @@ function draw() {
   if (!embedded && card === null) card = mountCard({ t, bytes, onPick: (job) => { state.space = job.space; state.folder = job.folder; fileInput.click() } })
 }
 
-/** The Devices button; while devices wait it takes the accent colour and their count, like an unread badge. */
 function devicesButton(waiting) {
   const label = waiting > 0 ? `${t('devices')} · ${t('devices.waiting', { n: waiting })}` : t('devices')
   return el('button', { class: `btn icon${waiting > 0 ? ' alert' : ''}`, title: label, 'aria-label': label, onclick: () => openDevices(app) },
@@ -328,10 +312,7 @@ function writeNote() {
   setTimeout(() => text.focus(), 30)
 }
 
-// Uploads go to the transfer engine, which the DSH page keeps running (or this tab, when the panel has one of its own).
-
 const engine = engineLink()
-// Made on the first draw, once the words are loaded.
 let clipboard = null
 const makeClipboard = () => createClipboard({
   get space() { return state.space },
@@ -349,7 +330,6 @@ if (!embedded) {
   })
 }
 
-/** Files to send, with their handles where the browser gives them (so an upload resumes on its own after a reload). */
 function sendFiles(files, kind = 'file', handles = []) {
   const max = state.index.limits.maxFileBytes
   const keep = files.map((file, i) => [file, handles[i] ?? null]).filter(([file]) => {
@@ -372,7 +352,6 @@ async function pickFiles() {
   return undefined
 }
 
-// Dropping files anywhere on the page.
 let dragDepth = 0
 const dropHint = el('div', { class: 'drop', text: '' })
 document.addEventListener('dragenter', (event) => {
@@ -396,14 +375,12 @@ document.addEventListener('drop', (event) => {
     sendFiles(files)
   }
 })
-// Pasting a file or text into the page.
 document.addEventListener('paste', (event) => {
   if (!state.index || document.querySelector('.sheet-wrap')) return
   const files = [...(event.clipboardData?.files ?? [])]
   if (files.length > 0) { event.preventDefault(); sendFiles(files) }
 })
 
-/** What the item and device views use. */
 const app = {
   get device() { return state.device },
   get index() { return state.index },

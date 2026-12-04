@@ -1,18 +1,10 @@
-/**
- * The clipboard at the top of a space: a box to paste or type short text and
- * send it in one step, and the snippets that are there, each shown in full
- * with a copy button. A snippet's text arrives with the sealed index; sending
- * one is a single sealed call, so nothing here waits on the transfer engine.
- */
 import { SNIPPET, SNIPPET_CHARS } from './protocol.js'
 import { t, when } from './i18n.js'
 import { confirmed, copyText, el, icon, toast } from './ui.js'
 
-/** Snippets newest first. */
 export const snippetsOf = (index, space) => index.items.filter(i => i.kind === SNIPPET && i.space === space).sort((a, b) => b.created - a.created)
 
 export function createClipboard(app) {
-  // Kept across redraws, so a change arriving while someone types never loses their text.
   const input = el('textarea', { class: 'text clip-input', rows: '1', placeholder: t('clip.placeholder'), 'aria-label': t('clip.title'), maxlength: String(SNIPPET_CHARS) })
   const send = el('button', { class: 'btn primary', disabled: true, onclick: () => submit() }, icon('send'), t('clip.send'))
   const expanded = new Set()
@@ -38,7 +30,6 @@ export function createClipboard(app) {
       await app.op('snippet.put', { space: app.space, text })
       input.value = ''
     } catch {
-      // The toast says why; the text stays in the box.
     } finally {
       sending = false
       fit()
@@ -46,7 +37,6 @@ export function createClipboard(app) {
   }
 
   function copy(item, button) {
-    // Called straight from the tap, with the text already here: Safari allows clipboard writes only within the gesture.
     copyText(item.text).then(() => {
       button.replaceChildren(icon('check'), t('clip.copied'))
       setTimeout(() => button.replaceChildren(icon('copy'), t('clip.copy')), 1600)
@@ -70,7 +60,6 @@ export function createClipboard(app) {
   }
 
   return {
-    /** The section for this space, drawn from the index the page holds. */
     view(snippets) {
       for (const id of expanded) if (!snippets.some(s => s.id === id)) expanded.delete(id)
       const section = el('section', { class: 'clip', 'aria-label': t('clip.title') },

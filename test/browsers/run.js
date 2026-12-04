@@ -1,18 +1,3 @@
-/**
- * Sealed Files in a real DSH with the plugin linked in, driven through
- * Chromium: a phone-sized device is added (pairing code, approval), sends a
- * file that is cut off by a reload and resumed, a part lost on the network and
- * retried, a video that plays and seeks, a picture and a note; the file comes
- * back byte for byte as a download; a desktop device is added and approved
- * from the first; a note the assistant puts in shows on both without a
- * reload; a clipboard snippet sent from the phone shows in full on the desktop
- * and copies in one tap, and one from the assistant reaches both. Every
- * request is recorded, and no file name, note or snippet text may appear in
- * any of them.
- *
- * Boots a throwaway DSH home; never point it at a DSH home people use.
- * Env: CHROME_PATH (default `chromium` on PATH), SCREENSHOT_DIR (optional).
- */
 import assert from 'node:assert/strict'
 import { createHash, randomBytes } from 'node:crypto'
 import { execFileSync, spawn } from 'node:child_process'
@@ -49,7 +34,7 @@ async function bootDsh(root) {
     child.stdout.on('data', read)
     child.stderr.on('data', read)
   })
-  return { url, notices, output: () => output, stop: () => { try { process.kill(-child.pid, 'SIGTERM') } catch { /* gone */ } } }
+  return { url, notices, output: () => output, stop: () => { try { process.kill(-child.pid, 'SIGTERM') } catch { } } }
 }
 
 function makeVideo(path, seconds) {
@@ -57,10 +42,6 @@ function makeVideo(path, seconds) {
     '-c:v', 'libx264', '-preset', 'veryfast', '-b:v', '3M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', '-movflags', '+faststart', path])
 }
 
-/**
- * A proxy in front of DSH for one browser, so the test can drop any request on the way, also those a worker
- * makes (which the browser automation can't intercept). `hook(url)` returns 'drop' to cut the connection.
- */
 async function interruptingProxy(target) {
   const to = new URL(target)
   const seen = []
@@ -115,7 +96,6 @@ async function main() {
   let proxy = null
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? 'chromium', headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
   try {
-    // A phone: add it.
     const phone = await device(browser, dsh.url, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
     let p = phone.page
     await p.goto(app)
@@ -129,7 +109,6 @@ async function main() {
     await p.evaluate(id => fetch('/api/sealed-files-test/approve', { method: 'POST', body: JSON.stringify({ id }) }), notice.device.id)
     await p.getByRole('button', { name: 'New' }).waitFor({ timeout: 10_000 })
     log('phone added and approved; the page moved on by itself')
-    // Only AES-GCM keys are stored: WebKit loses a stored non-extractable X25519 key on the next read.
     const stored = await p.evaluate(() => new Promise((done) => {
       const request = indexedDB.open('sealed-files', 1)
       request.onsuccess = () => {
@@ -139,8 +118,6 @@ async function main() {
     }))
     assert.deepEqual(stored, ['AES-GCM'], `stored keys: ${stored}`)
 
-    // A large file: cut off by a reload after the first part, then resumed.
-    // Uploads run in the transfer engine (a worker), so the phone goes through a proxy that can cut them.
     proxy = await interruptingProxy(origin)
     const partOf = url => (url.includes('/api/sealed-files/part?') ? Number(new URL(url, proxy.origin).searchParams.get('n')) : null)
     let cut = 0
@@ -163,7 +140,6 @@ async function main() {
     await p.getByRole('button', { name: 'New' }).waitFor({ timeout: 10_000 })
     await p.locator('input[type=file]').setInputFiles(big)
     while (!firstLanded || cut < 2) await sleep(100)
-    // The tab is closed and opened again: the engine goes with its last page, the sent parts stay on the host.
     await p.close()
     proxy.setHook(() => 'pass')
     p = await phone.context.newPage()
@@ -177,14 +153,12 @@ async function main() {
       if (partOf(url) === 2 && !dropped) { dropped = true; return 'drop' }
       return 'pass'
     })
-    // An engine that outlived the tab carries on by itself; one that went with it shows the upload paused.
     if (await row.evaluate(node => node.classList.contains('sfc-paused'))) await p.locator('input[type=file]').setInputFiles(big)
     await p.locator('.row', { hasText: 'holiday-archive.bin' }).waitFor({ timeout: 90_000 })
     const resumed = proxy.seen.map(partOf).filter(n => n !== null)
     assert.equal(resumed.filter(n => n === 0).length, 1, `part 0 went up once (${resumed})`)
     log('resumed after the tab was closed, sent', resumed)
 
-    // A video and a picture, then a note.
     await p.locator('input[type=file]').setInputFiles([video, picture])
     await p.locator('.row', { hasText: 'beach-walk.mp4' }).waitFor({ timeout: 60_000 })
     await p.locator('.row', { hasText: 'boarding-pass.png' }).waitFor({ timeout: 60_000 })
@@ -194,7 +168,6 @@ async function main() {
     await p.locator('.sheet-wrap textarea').fill('Confirmation 7731-QX\nCheck-in 15:00, room 412')
     await p.getByRole('button', { name: 'Save note' }).click()
     await p.locator('.row .snippet', { hasText: 'Confirmation 7731-QX' }).waitFor()
-    // A note left untitled is named by its time, never by its text.
     await p.getByRole('button', { name: 'New' }).click()
     await p.getByRole('menuitem', { name: 'New note' }).click()
     await p.locator('.sheet-wrap textarea').fill('Tr0ub4dor-one-line')
@@ -233,11 +206,9 @@ async function main() {
     await p.locator('.view pre', { hasText: 'Check-in 15:00, room 412' }).waitFor()
     await p.getByRole('button', { name: 'Close' }).click()
 
-    // A desktop: added, approved from the phone.
     const desk = await device(browser, dsh.url, { viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] })
     const d = desk.page
     await d.goto(`${origin}/`)
-    // DSH's first-run notice.
     await d.getByRole('button', { name: 'Continue' }).click({ timeout: 5000 }).catch(() => {})
     await d.keyboard.press('Escape')
     await d.getByText('Sealed Files').first().click()
@@ -245,7 +216,6 @@ async function main() {
     await frame.getByRole('button', { name: 'Add this device' }).click()
     const deskCode = (await frame.locator('.code').textContent()).trim()
 
-    // The phone shows the waiting desktop on its own, with its code.
     const banner = p.locator('.banner', { hasText: deskCode })
     await banner.waitFor({ timeout: 10_000 })
     if (shots) await p.screenshot({ path: join(shots, 'phone-new-device.png') })
@@ -257,7 +227,6 @@ async function main() {
     await banner.waitFor({ state: 'detached' })
     log('desktop approved from the phone')
 
-    // An upload started in the panel goes on when the person moves to another page of DSH.
     const moved = join(root, 'files', 'moved-away.bin')
     writeFileSync(moved, randomBytes(24 * 1024 * 1024))
     await frame.locator('input[type=file]').setInputFiles(moved)
@@ -271,7 +240,6 @@ async function main() {
     await d.getByText('Sealed Files').first().click()
     await frame.locator('.row', { hasText: 'moved-away.bin' }).waitFor({ timeout: 10_000 })
 
-    // The download is the file, byte for byte.
     await frame.locator('.row', { hasText: 'holiday-archive.bin' }).click()
     const [download] = await Promise.all([d.waitForEvent('download'), frame.getByRole('button', { name: 'Download' }).click()])
     const saved = join(root, 'downloaded.bin')
@@ -281,7 +249,6 @@ async function main() {
     await frame.getByRole('button', { name: 'Close' }).click()
     log('download matches')
 
-    // The assistant puts a note in: both pages show it without a reload.
     await p.evaluate(() => fetch('/api/sealed-files-test/note', { method: 'POST', body: JSON.stringify({ text: 'Your e-ticket is in the trip folder', space: 'tester' }) }))
     await frame.locator('.row', { hasText: 'Your e-ticket' }).first().waitFor({ timeout: 10_000 })
     await p.locator('.row', { hasText: 'Your e-ticket' }).first().waitFor({ timeout: 10_000 })
@@ -294,7 +261,6 @@ async function main() {
       await frame.getByRole('button', { name: 'Close' }).click()
     }
 
-    // The clipboard: a code typed on the phone goes in one step and shows in full on the desktop; Copy puts it on the clipboard.
     const clipText = 'Door code 7319#\nback gate'
     await p.locator('.clip-input').fill(clipText)
     await p.locator('.clip').getByRole('button', { name: 'Send' }).click()
@@ -307,7 +273,6 @@ async function main() {
     await deskClip.getByRole('button', { name: 'Copy' }).click()
     await deskClip.getByRole('button', { name: 'Copied' }).waitFor()
     assert.equal(await frame.locator('body').evaluate(() => navigator.clipboard.readText()), clipText, 'Copy put the text on the clipboard')
-    // Typing while a change arrives keeps the text in the box.
     await frame.locator('.clip-input').fill('half typed')
     await p.evaluate(() => fetch('/api/sealed-files-test/snippet', { method: 'POST', body: JSON.stringify({ text: 'Verification code 640 118', space: 'tester' }) }))
     await frame.locator('.clip-item', { hasText: 'Verification code 640 118' }).waitFor({ timeout: 10_000 })
@@ -318,13 +283,11 @@ async function main() {
       await p.screenshot({ path: join(shots, 'phone-clipboard.png') })
       await d.screenshot({ path: join(shots, 'desktop-clipboard.png') })
     }
-    // Copy text in an opened note: the write starts within the tap while the text is still being decrypted.
     await frame.locator('.row', { hasText: 'Hotel booking.txt' }).click()
     await frame.getByRole('button', { name: 'Copy text' }).click()
     await frame.getByText('Copied').waitFor()
     assert.equal(await frame.locator('body').evaluate(() => navigator.clipboard.readText()), 'Confirmation 7731-QX\nCheck-in 15:00, room 412')
     await frame.getByRole('button', { name: 'Close' }).click()
-    // Kept, then deleted from the phone.
     const phoneClip = p.locator('.clip-item', { hasText: 'Door code 7319#' })
     await phoneClip.getByRole('button', { name: 'Keep' }).click()
     await phoneClip.getByText('kept').waitFor({ timeout: 10_000 })
@@ -333,7 +296,6 @@ async function main() {
     await deskClip.waitFor({ state: 'detached', timeout: 10_000 })
     log('a snippet went from the phone to the desktop in one step, copied, kept and deleted; one from the assistant reached both')
 
-    // A third device asks to join: both added devices show it at once, badges included, and it is rejected.
     const third = await device(browser, dsh.url, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
     await third.page.goto(app)
     await third.page.getByRole('button', { name: 'Add this device' }).click()
@@ -355,8 +317,6 @@ async function main() {
     await third.context.close()
     log('a waiting device showed live on both (banner, Devices badge, sidebar badge) and was rejected')
 
-    // The service worker can't read the device's keys (WebKit can't unwrap CryptoKeys from IndexedDB inside a service
-    // worker) and was restarted since the page started: an assistant's file still downloads whole, never as an error text.
     const book = join(root, 'files', '测试书-下载.epub')
     writeFileSync(book, randomBytes(1_254_310))
     await d.evaluate(path => fetch('/api/sealed-files-test/put', { method: 'POST', body: JSON.stringify({ path, space: 'tester' }) }), book)
@@ -373,12 +333,10 @@ async function main() {
     assert.equal(bookDownload.suggestedFilename(), '测试书-下载.epub')
     assert.equal(await bookDownload.path().then(() => 'ok'), 'ok')
     await frame.getByRole('button', { name: 'Close' }).click()
-    // An answer that is an error is shown, never saved: an id nobody has.
     const failed = await frame.locator('body').evaluate(async () => (await fetch('/sealed-files/app/stream/aaaaaaaaaaaaaaaa')).status)
     assert.ok(failed >= 400, `an unknown file answers an error (${failed})`)
     log('an assistant file downloads whole when the worker cannot read the device')
 
-    // Nothing readable went over the wire.
     const secrets = ['holiday-archive', 'beach-walk', 'boarding-pass', 'Hotel booking', 'room 412', '7731-QX', 'e-ticket', '测试书', 'Door code', '7319', '640 118']
     for (const { url, body } of [...phone.requests, ...desk.requests]) {
       if (!url.includes('/api/sealed-files/') && !url.includes('/sealed-files/app/')) continue

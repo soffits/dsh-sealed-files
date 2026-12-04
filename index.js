@@ -1,11 +1,3 @@
-/**
- * DeepSeek Harness Host plugin: Sealed Files, end-to-end encrypted files and
- * text between the people signed in to DSH and the assistant.
- *
- * Mounts the page under /sealed-files/app/ on DSH's web server and the sealed
- * API under DSH's /api/sealed-files (src/api.js), and provides the
- * `sealedFiles` service the assistant's tool (tools.js) looks up at call time.
- */
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
@@ -19,13 +11,12 @@ export const name = 'dsh-sealed-files'
 export const inject = ['webServer', 'connection']
 export { Config }
 
-/** This package's version, read from its manifest when asked (one level up once built into dist/). */
 function version() {
   for (const relative of ['./package.json', '../package.json']) {
     try {
       const manifest = JSON.parse(readFileSync(new URL(relative, import.meta.url), 'utf8'))
       if (manifest.name === '@soffits/dsh-sealed-files') return manifest.version
-    } catch { /* try the next */ }
+    } catch { }
   }
   return '0.0.0'
 }
@@ -57,7 +48,6 @@ export function apply(ctx, config) {
       if (stopped) return
       current = service
       stopDecisions = await followDecisions({ stateDir, decide: service.decide, logger })
-      // The clock changes what exists here only when something expires: sleep until then (at most a day).
       const sweep = async () => {
         const next = await service.store.sweep().catch(error => { logger.warn('sweep failed: %s', error.message); return null })
         await service.uploads.sweep().catch(() => {})

@@ -1,11 +1,3 @@
-/**
- * The page itself under /sealed-files/app/: index.html, its modules and
- * styles, its words, and the service worker whose scope it is. Behind DSH's
- * own login (`connection.admit`), with a strict content security policy that
- * lets only this folder's own scripts run, so nothing a proxy adds to the page
- * can execute. /sealed-files/app/stream/ exists only inside the service
- * worker, which decrypts there; the server never answers it.
- */
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 export const ROUTE = '/sealed-files'
 const APP = `${ROUTE}/app/`
 const here = dirname(fileURLToPath(import.meta.url))
-// src/ next to web/ in the repository; dist/ next to web/ once built.
 const WEB = resolve(here, '../web')
 const LOCALE = resolve(here, '../locale')
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml' }
@@ -54,19 +45,17 @@ function fileFor(path) {
   return null
 }
 
-/** Every locale/<tag>.json's `ui` table, by tag, read per request so an update never serves old words. */
 export async function readLocales() {
   const out = {}
   for (const name of (await readdir(LOCALE)).filter(n => /^[a-z]{2,3}(-[a-z0-9]+)*\.json$/i.test(n)).sort()) {
     try {
       const { ui } = JSON.parse(await readFile(resolve(LOCALE, name), 'utf8'))
       if (ui && typeof ui === 'object') out[name.slice(0, -5)] = ui
-    } catch { /* a broken file is skipped */ }
+    } catch { }
   }
   return out
 }
 
-/** The node:http handler for the /sealed-files prefix. */
 export function createAppHandler({ connection }) {
   return async (req, res) => {
     const admitted = admitOwner(connection, req)

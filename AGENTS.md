@@ -6,3 +6,4 @@
 - Tests: `npm test` (offline; age interop with typage, the service through its routes), `npm run test:browsers` (throwaway DSH home with `test/fixtures/test-identity`, Chromium; never a DSH home people use).
 - Git: Conventional Commits, squash merges, PR titles are commit subjects. Releases: CHANGELOG section, version bump, merge, tag `vX.Y.Z`; `.github/workflows/publish.yml` publishes.
 - Design decisions live in `docs/design.md`; replace a line when a decision changes.
+- No comments in code. Names and structure explain it; keep one only when the code cannot be understood without it, or a file header must carry it (licence, tool directive, shebang). Never add a comment that restates a line, narrates a change or describes the setup.

@@ -1,15 +1,3 @@
-/*
- * Browser half of dsh-sealed-files inside the DSH shell: the sidebar entry
- * and a page in the main column that frames the app at /sealed-files/app/.
- *
- * The app is its own document on purpose: its service worker decrypts files
- * for video, audio, pictures and downloads, and a service worker serves only
- * pages inside its scope. It also runs under its own strict content policy,
- * and the same bundle can run from a browser extension. The frame follows the
- * shell's theme and language (web/theme.js reads them from here).
- *
- * A link with ?sealed-files=<id> opens the page on that item.
- */
 window.__ModuleLoader__.load({
   id: '@soffits/dsh-sealed-files',
   factory(require) {
@@ -24,7 +12,6 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-sealed-files-style'
     const CSS = '.sealed-files-icon{position:relative;display:inline-flex}.sealed-files-ring{position:absolute;left:-3.5px;top:-3.5px;pointer-events:none}.sealed-files-badge{position:absolute;top:-5px;right:-8px;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:7px;background:var(--dsw-alias-state-error-primary);color:#fff;font-size:9px;font-weight:600;line-height:14px;text-align:center;pointer-events:none}'
 
-    /** How many of the signed-in person's devices wait for approval: the sidebar badge, followed live. */
     const waiting = { count: 0, listeners: new Set() }
     const setWaiting = (count) => {
       if (count === waiting.count) return
@@ -33,7 +20,6 @@ window.__ModuleLoader__.load({
     }
     const subscribeWaiting = (listener) => { waiting.listeners.add(listener); return () => waiting.listeners.delete(listener) }
 
-    /** Transfers in progress (from the card): a ring around the icon while files move. */
     const moving = { active: false, fraction: 0 }
     const setMoving = (next) => {
       if (next.active === moving.active && Math.abs(next.fraction - moving.fraction) < 0.01) return
@@ -61,7 +47,6 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M6.9 8.1V7.3a1.1 1.1 0 0 1 2.2 0v.8', ...stroke }))
     }
 
-    /** An item asked for by the page's URL, taken once and handed to the frame in its fragment. */
     let linked = null
     function takeLink() {
       const params = new URLSearchParams(location.search)
@@ -83,10 +68,6 @@ window.__ModuleLoader__.load({
         h('iframe', { src, title: 'Sealed Files', allow: 'clipboard-write; fullscreen', style: { flex: 1, border: 0, width: '100%', height: '100%', background: 'transparent' } }))
     }
 
-    /**
-     * The transfer engine and its card on every page of the app: uploads go on while the person moves around DSH.
-     * The card, the engine and the panel share modules the plugin serves under /sealed-files/app/.
-     */
     function mountTransfers(t) {
       let card = null
       let live = true
@@ -129,7 +110,6 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
-        // The words register first, so neither the entry nor the page ever shows a bare key.
         ctx.effect(() => {
           let live = true
           const disposers = []
@@ -155,11 +135,9 @@ window.__ModuleLoader__.load({
           return () => tag.remove()
         }, 'sealed-files: styles')
 
-        // The badge: read once, then again whenever the plugin's change stream says this person's devices changed.
         ctx.effect(() => {
           if (typeof EventSource !== 'function') return () => {}
           const read = () => fetch(api('waiting'), { cache: 'no-store', credentials: 'same-origin' }).then(r => (r.ok ? r.json() : { count: 0 })).then(body => setWaiting(body.count ?? 0), () => {})
-          // One stream per page: the framed panel gets its change notices from here, over the transfer channel.
           const relay = typeof BroadcastChannel === 'function' ? new BroadcastChannel('sealed-files') : null
           const source = new EventSource(api('events'), { withCredentials: true })
           source.onopen = () => { read(); relay?.postMessage({ type: 'changed', open: true }) }
@@ -182,7 +160,6 @@ window.__ModuleLoader__.load({
               layout?.selectPanel(PANEL)
               if (layout) clearInterval(timer)
             } catch {
-              // The main slot entry is not registered yet.
             }
             if (++tries > 50) clearInterval(timer)
           }, 100)

@@ -1,4 +1,3 @@
-/** Small DOM helpers: elements, icons (Lucide shapes, ISC), sheets, menus, prompts and toasts. */
 import { t } from './i18n.js'
 
 export function el(tag, attrs = {}, ...children) {
@@ -8,7 +7,6 @@ export function el(tag, attrs = {}, ...children) {
     if (key.startsWith('on')) node.addEventListener(key.slice(2), value)
     else if (key === 'class') node.className = value
     else if (key === 'text') node.textContent = value
-    // Through the CSSOM: the page's policy refuses style attributes.
     else if (key === 'style') node.style.cssText = value
     else if (value === true) node.setAttribute(key, '')
     else node.setAttribute(key, value)
@@ -68,7 +66,6 @@ export const iconFor = item => (item.kind === 'text' ? 'text'
         : /pdf$/.test(item.type) ? 'pdf'
           : /zip|tar|compressed|7z|rar/.test(item.type) ? 'archive' : 'file')
 
-/** A modal sheet (bottom sheet on phones, dialog on wide screens). Returns { body, close }. */
 export function sheet({ title, small = false, onClose }) {
   const body = el('div', { class: 'body' })
   const wrap = el('div', { class: 'sheet-wrap', role: 'presentation' })
@@ -89,7 +86,6 @@ export function sheet({ title, small = false, onClose }) {
   return { body, close, setTitle: text => { heading.textContent = text } }
 }
 
-/** A menu under `anchor`: items `{ icon, label, run }`. */
 export function menu(anchor, items) {
   document.querySelector('.menu')?.remove()
   const box = el('div', { class: 'menu', role: 'menu' }, items.map(item => el('button', { role: 'menuitem', onclick: () => { box.remove(); item.run() } }, icon(item.icon), item.label)))
@@ -104,7 +100,6 @@ export function menu(anchor, items) {
   box.querySelector('button')?.focus()
 }
 
-/** Ask for one line of text. Resolves with it, or null. */
 export function ask({ title, label, value = '', confirm = t('ok') }) {
   return new Promise((done) => {
     let answered = false
@@ -123,7 +118,6 @@ export function ask({ title, label, value = '', confirm = t('ok') }) {
   })
 }
 
-/** Ask yes or no. `detail` is shown under the question; `tone` is the yes button's look (danger, primary). */
 export function confirmed(text, yes = t('delete'), { detail = null, tone = 'danger' } = {}) {
   return new Promise((done) => {
     let answered = false
@@ -142,11 +136,6 @@ export function toast(text) {
   setTimeout(() => node.remove(), 2600)
 }
 
-/**
- * Put text on the system clipboard. Call it from the tap itself: Safari refuses a clipboard write that starts after
- * an await. Text still on its way is a promise, handed to a ClipboardItem, which Safari lets resolve after the tap.
- * Where the Clipboard API is missing or refused, a selected text area and the older copy command do it.
- */
 export function copyText(text) {
   if (typeof text !== 'string' && typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
     const blob = Promise.resolve(text).then(value => new Blob([value], { type: 'text/plain' }))

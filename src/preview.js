@@ -1,9 +1,3 @@
-/**
- * PDF previews of Office files, made by DSH's own converter (the `officeToPdf`
- * service behind its document preview) when it is there. The PDF is stored
- * like any item, encrypted to the assistant and tied to its source, so a
- * device opens it the way it opens the file, and it goes when the file goes.
- */
 import { decryptFile, encryptToFile } from './files.js'
 import { newId } from './store.js'
 
@@ -47,9 +41,7 @@ export function createPreviews({ store, identity, officeToPdf, logger }) {
   }
 
   return {
-    /** File extensions a preview can be made for, here. */
     available: () => (officeToPdf() ? [...OFFICE] : []),
-    /** The id of `item`'s PDF preview, made on first ask. */
     async pdfOf(item) {
       if (item.type === 'application/pdf') return item.id
       const converter = officeToPdf()

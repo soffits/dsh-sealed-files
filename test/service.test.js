@@ -1,7 +1,3 @@
-/**
- * The service through its real /api routes, with devices simulated the way
- * the page makes them (WebCrypto X25519, the same seal and age modules).
- */
 import assert from 'node:assert/strict'
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -90,7 +86,6 @@ test('a device is pending until approved, and the pairing code reaches its perso
   assert.deepEqual(await service.decide({ device: alice.id, code: 'AAAA-BBBB-CCCC', choice: 'yes' }), { applied: false, reason: 'code does not match' })
   assert.equal((await service.decide({ device: alice.id, code: forAlice.code, choice: 'yes', person: 'bob' })).applied, false)
   assert.equal((await service.decide({ device: alice.id, code: forAlice.code, choice: 'yes', person: 'alice', by: 'test' })).applied, true)
-  // The same decision from outside, through the command and the spool the plugin follows.
   const stop = await followDecisions({ stateDir: join(dir, 'state'), decide: service.decide, logger: quiet })
   execFileSync(process.execPath, [join(here, '../bin/dsh-sealed-files-decide.js'), '--state-dir', join(dir, 'state'), '--event'],
     { input: JSON.stringify({ events: [{ data: { choice: 'yes', person: 'bob', payload: { device: bob.id, code: pairingCode(bob.pub, bob.assistantPub) } } }] }) })
@@ -137,7 +132,6 @@ test('an upload resumes, refuses a changed part, and reads back by range', async
   assert.equal((await sendPart(alice, started.id, plain.length, key, 1)).status, 200)
   assert.equal((await sendPart(alice, started.id, plain.length, key, 2, body => { body[10] ^= 1 })).status, 422)
   assert.equal((await sendPart(bob, started.id, plain.length, key, 0)).status, 404)
-  // As after a reload: ask what is missing, send only that.
   assert.deepEqual((await result(alice, 'upload.status', { id: started.id })).missing, [0, 2])
   assert.equal((await call(alice, 'upload.finish', { id: started.id, name: 'x.bin', type: 'application/octet-stream' })).status, 409)
   for (const n of [0, 2, 2]) assert.equal((await sendPart(alice, started.id, plain.length, key, n)).status, 200)
@@ -291,7 +285,6 @@ test('clipboard snippets: sent in one call, text only in the sealed answer, a da
   assert.equal((await call(alice, 'snippet.put', { space: 'alice', text: '   ' })).status, 400)
   assert.equal((await call(alice, 'snippet.put', { space: 'alice', text: 'x'.repeat(SNIPPET_CHARS + 1) })).error, 'snippet-too-long')
 
-  // The assistant's list never carries text; get writes it to a private file, or reads it when asked without a path.
   const assistant = createAssistant({ service, outDir: join(dir, 'out'), origin: () => 'https://dsh.example' })
   const listed = await assistant.list({})
   assert.ok(!JSON.stringify(listed).includes('Correct-Horse'), 'list carries no snippet text')
@@ -317,7 +310,6 @@ test('clipboard snippets: sent in one call, text only in the sealed answer, a da
   assert.equal((await result(alice, 'index')).items.find(i => i.id === code.id).text, '481 552')
   await assert.rejects(assistant.snippet({ text: 'x', space: 'nobody' }), /unknown space/)
 
-  // A kept snippet stays; let go, it has a day again; files outlive both.
   await result(alice, 'pin', { id: code.id, pinned: true })
   const file = await assistant.text({ text: 'a note', space: 'alice' })
   await service.store.sweep(Date.now() + 2 * 24 * HOUR)

@@ -1,10 +1,3 @@
-/**
- * Decisions from outside the Web page: `<stateDir>/decisions/*.json`, one
- * `{ device, code, choice: "yes"|"no", person?, by? }` per file, written by
- * `dsh-sealed-files-decide` (bin/). The plugin takes each one as it appears,
- * applies it, logs the outcome to `decisions.jsonl` and removes the file, so a
- * decision written while DSH is down is applied when it starts.
- */
 import { watch } from 'node:fs'
 import { appendFile, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'

@@ -1,14 +1,3 @@
-/**
- * The file list, folders and devices, kept as two JSON files next to the
- * encrypted items, and the change signal every view follows. One writer: all
- * changes go through here, are saved before they are announced, and reach
- * every open page through `subscribe`. Every change to the device list also
- * appends one line to `devices.jsonl`: what happened, to which device, and who
- * did it, so a device that went missing can be traced.
- *
- * Spaces: one per person (their own) and, unless turned off, `shared` for
- * everyone. A person sees their own and the shared one; the assistant sees all.
- */
 import { randomBytes } from 'node:crypto'
 import { appendFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -29,7 +18,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
   const devicesFile = join(dir, 'devices.json')
   const rosterLog = join(dir, 'devices.jsonl')
   const index = { items: {}, folders: {}, ...(await readJson(indexFile)) }
-  // Before 0.4.1 the start of a note was kept in the index in the clear; its text lives only in its file now.
   const clearText = Object.values(index.items).filter(item => 'preview' in item)
   for (const item of clearText) delete item.preview
   const roster = { devices: {}, ...(await readJson(devicesFile)) }
@@ -62,7 +50,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     return saving
   }
 
-  /** Tell views: `spaces` changed (items, folders), and/or `persons` (their devices). */
   function changed({ spaces = [], persons = [] }) {
     version++
     for (const listener of listeners) listener({ version, spaces, persons })
@@ -71,11 +58,9 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
   const spacesOf = person => (person === ASSISTANT ? allSpaces() : [person, ...(sharedSpace ? [SHARED] : [])])
   const allSpaces = () => [...people.all().map(p => p.id), ...(sharedSpace ? [SHARED] : [])]
   const canSee = (person, space) => spacesOf(person).includes(space)
-  /** Whether a change in `spaces` or to `persons` concerns `person`. */
   const concerns = (person, change) => person === ASSISTANT || change.persons.includes(person) || change.spaces.some(space => canSee(person, space))
 
   const itemPath = id => join(itemsDir, `${id}.age`)
-  /** When an item of this kind, kept or not, goes: snippets live hours, everything else days. */
   const expiresAt = (kind, pinned, now = Date.now()) => (pinned ? null : now + (kind === SNIPPET ? snippetHours * HOUR : retentionDays * DAY))
 
   function itemsFor(person) {
@@ -88,7 +73,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     for (const space of spacesOf(person)) {
       const set = new Set(index.folders[space] ?? [])
       for (const item of Object.values(index.items)) if (item.space === space && item.folder !== '') set.add(item.folder)
-      // Every ancestor of a folder is a folder too.
       for (const folder of [...set]) for (let parts = folder.split('/'); parts.length > 1; parts.pop()) set.add(parts.slice(0, -1).join('/'))
       out[space] = [...set].sort()
     }
@@ -140,7 +124,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     changed({ spaces: [space] })
   }
 
-  /** Rename or move a folder (and everything in it), or remove it when `to` is null and it is empty. */
   async function moveFolder(person, space, from, to) {
     const source = cleanFolder(from)
     if (!canSee(person, space) || source === null || source === '') throw Object.assign(new Error('bad folder'), { status: 400 })
@@ -168,13 +151,8 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     if (any) await save([[indexFile, index]])
   }
 
-  // Devices. Each change names what happened (`pair`, `approve`, `reject`, `remove`, `rename`, `revoke`,
-  // `sweep`) and who did it: `{ kind: 'device', person, device, name }` for a page, `{ kind: 'outside', label }`
-  // for a decision from outside the page, `{ kind: 'assistant' }`, or `{ kind: 'sweep', reason }`.
-
   const devicesOf = person => Object.values(roster.devices).filter(device => device.person === person)
 
-  /** Save the roster and log the changes, in that order, behind any save already running. */
   function saveRoster(changes) {
     const at = new Date().toISOString()
     const lines = changes.map(({ event, device, by, ...more }) => `${JSON.stringify({ at, event, device: { id: device.id, person: device.person, name: device.name, status: device.status }, by, ...more })}\n`)
@@ -211,7 +189,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     return device
   }
 
-  /** Last use, written at most once an hour per device so a busy page doesn't rewrite the roster. */
   function touchDevice(device) {
     const now = Date.now()
     if (now - (device.seenAt ?? 0) < 3_600_000) return
@@ -219,7 +196,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     save([[devicesFile, roster]]).catch(() => {})
   }
 
-  /** Delete expired items, stale pending devices and long-unused ones. Returns when the next item expires. */
   async function sweep(now = Date.now()) {
     const gone = Object.values(index.items).filter(item => item.expires !== null && item.expires <= now)
     for (const item of gone) delete index.items[item.id]
@@ -245,7 +221,7 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
   async function usedBytes() {
     let total = 0
     for (const item of Object.values(index.items)) {
-      try { total += (await stat(itemPath(item.id))).size } catch { /* already gone */ }
+      try { total += (await stat(itemPath(item.id))).size } catch { }
     }
     return total
   }
@@ -277,7 +253,6 @@ export async function createStore({ dir, people, sharedSpace, retentionDays, sni
     usedBytes,
     expiresAt,
     get version() { return version },
-    /** Follow changes: `listener({ version, spaces, persons })`. Returns the unsubscribe. */
     subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
     flush: () => saving,
   }

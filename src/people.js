@@ -1,19 +1,9 @@
-/**
- * Who a request belongs to. A sign-in plugin provides `requestIdentity`
- * (`current()` -> `{ provider, issuer, id, name? } | null` during one DSH
- * `/api` request); the `people` setting and `peopleFile` map its stable id to a
- * person. Nothing about who is who lives in the code.
- */
 import { readFileSync, statSync } from 'node:fs'
 
 const PERSON_ID = /^[a-z0-9][a-z0-9_-]{0,39}$/
 
 export const personIdOf = name => String(name).trim().toLowerCase().replace(/\s+/g, '-')
 
-/**
- * @param {{ people: Record<string,string>, peopleFile: string, peopleKey: string }} config
- * @param {(message: string, ...args: unknown[]) => void} warn
- */
 export function createPeople(config, warn) {
   let fileStamp = ''
   let fromFile = {}
@@ -41,7 +31,6 @@ export function createPeople(config, warn) {
     return fromFile
   }
 
-  /** id -> { id, name } for every mapped sign-in. */
   function table() {
     const out = new Map()
     for (const [sub, name] of [...Object.entries(readFile()), ...Object.entries(config.people)]) {
@@ -53,13 +42,11 @@ export function createPeople(config, warn) {
   }
 
   return {
-    /** The person behind the current `/api` request, or null. */
     current(identityService) {
       const who = typeof identityService?.current === 'function' ? identityService.current() : null
       if (who === null || typeof who?.id !== 'string' || who.id === '') return null
       return table().get(who.id) ?? null
     },
-    /** Every person, by id, with a display name. */
     all() {
       const people = new Map()
       for (const person of table().values()) if (!people.has(person.id)) people.set(person.id, person)
