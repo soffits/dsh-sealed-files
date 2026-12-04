@@ -1325,7 +1325,6 @@ ${encodeIdentity(priv2)}
     priv,
     pub,
     recipient: encodeRecipient(pub),
-    /** The AES-GCM key shared with the device whose X25519 public key is `devicePub` (cached). */
     async pairKey(devicePub) {
       const id = Buffer.from(devicePub).toString("base64");
       let key = pairKeys.get(id);
@@ -1377,13 +1376,11 @@ function createPeople(config, warn) {
     return out;
   }
   return {
-    /** The person behind the current `/api` request, or null. */
     current(identityService) {
       const who = typeof identityService?.current === "function" ? identityService.current() : null;
       if (who === null || typeof who?.id !== "string" || who.id === "") return null;
       return table().get(who.id) ?? null;
     },
-    /** Every person, by id, with a display name. */
     all() {
       const people = /* @__PURE__ */ new Map();
       for (const person of table().values()) if (!people.has(person.id)) people.set(person.id, person);
@@ -1631,7 +1628,6 @@ async function createStore({ dir, people, sharedSpace, retentionDays, snippetHou
     get version() {
       return version2;
     },
-    /** Follow changes: `listener({ version, spaces, persons })`. Returns the unsubscribe. */
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
@@ -1678,9 +1674,7 @@ function createPreviews({ store, identity, officeToPdf, logger }) {
     return id;
   }
   return {
-    /** File extensions a preview can be made for, here. */
     available: () => officeToPdf() ? [...OFFICE] : [],
-    /** The id of `item`'s PDF preview, made on first ask. */
     async pdfOf(item) {
       if (item.type === "application/pdf") return item.id;
       const converter = officeToPdf();
@@ -1877,7 +1871,6 @@ async function createUploads({ dir, store, identity, limits, uploadDays, logger 
     cancel,
     sweep,
     status: (device, id) => status(owned(id, device)),
-    /** This device's unfinished uploads. */
     listFor: (device) => [...metas.values()].filter((meta) => meta.device === device.id).map((meta) => ({ ...status(meta), space: meta.space, folder: meta.folder, created: meta.created })),
     reservedBytes,
     makeRoom
@@ -2145,7 +2138,6 @@ ${id}`, b642.decode(name2)));
     deviceView,
     fileKey,
     nameOf,
-    /** Run a device operation; `device` is the roster entry, `person` its owner. */
     async run(op, context) {
       const handler = Object.hasOwn(operations, op) ? operations[op] : void 0;
       if (handler === void 0) throw fail(400, "unknown operation");

@@ -1855,7 +1855,6 @@ ${nonce}`;
     const inline = !download && INLINE.test(type);
     const size = entry.size;
     const headers = {
-      // An attachment keeps its real type too, so a phone offers the right apps for it (Books for an EPUB).
       "content-type": type === "text/plain" ? "text/plain; charset=utf-8" : type,
       "content-disposition": disposition(inline ? "inline" : "attachment", name),
       "accept-ranges": "bytes",
