@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Runs on DSH 0.3 as well as 0.2.2. DSH 0.3 checks the sign-in itself and hands each route the signed-in Peer; `connection.admit` no longer works there, so the panel's files under `/sealed-files/` answered 400. They now take the Peer DSH passes and stay owner-only.
+
 ## 0.5.2
 
 - The tool description the model reads says "the web UI" instead of naming the harness, so it reads the same on any harness.

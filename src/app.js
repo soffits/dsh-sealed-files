@@ -9,8 +9,14 @@ const WEB = resolve(here, '../web')
 const LOCALE = resolve(here, '../locale')
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml' }
 
-export function admitOwner(connection, request) {
-  const admission = connection.admit(request)
+function admit(connection, request, peer) {
+  if (peer !== undefined) return { peer }
+  if (typeof connection.requestRejection === 'function') return connection.admit(request)
+  return { rejection: 401 }
+}
+
+export function admitOwner(connection, request, peer) {
+  const admission = admit(connection, request, peer)
   if ('rejection' in admission) return { ok: false, status: admission.rejection }
   if (admission.peer?.principal?.kind !== 'owner') return { ok: false, status: 403 }
   return { ok: true }
@@ -57,8 +63,8 @@ export async function readLocales() {
 }
 
 export function createAppHandler({ connection }) {
-  return async (req, res) => {
-    const admitted = admitOwner(connection, req)
+  return async (req, res, peer) => {
+    const admitted = admitOwner(connection, req, peer)
     if (!admitted.ok) {
       res.writeHead(admitted.status, { 'content-type': 'text/plain' })
       return res.end(admitted.status === 401 ? 'Sign in first.' : 'Forbidden.')
