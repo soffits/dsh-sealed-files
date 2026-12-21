@@ -1,11 +1,10 @@
 import { streamUrl } from './device.js'
+import { saveRoute } from './platform.js'
 import { typeOf } from './types.js'
 import { bytes, dateTime, t, when } from './i18n.js'
 import { ask, confirmed, copyText, el, icon, sheet, toast } from './ui.js'
 
 const SHARE_LIMIT = 50 * 1024 * 1024
-const phone = () => /iPhone|iPad|Android/.test(navigator.userAgent)
-const canShare = () => phone() && typeof navigator.canShare === 'function'
 
 export function openItem(app, item) {
   const s = sheet({ title: item.name, onClose: () => app.closedItem() })
@@ -14,15 +13,19 @@ export function openItem(app, item) {
   const actions = el('div', { class: 'actions' })
   s.body.append(view, facts, actions)
 
+  const route = saveRoute()
   const opened = app.prepare(item.id)
-  let ready = null
-  let failed = null
-  if (canShare() && item.size <= SHARE_LIMIT) {
-    opened.then(() => checked(streamUrl(item.id))).then(r => r.blob()).then((blob) => {
-      const file = new File([blob], item.name, { type: typeOf(item.name, item.type) })
-      if (navigator.canShare({ files: [file] })) ready = file
-    }, (error) => { failed = error })
+  let fetched = null
+  const contents = (current) => {
+    if (fetched?.id === current.id) return fetched
+    const entry = { id: current.id, blob: null }
+    const decrypted = current.id === item.id ? opened : app.prepare(current.id)
+    entry.promise = decrypted.then(() => checked(streamUrl(current.id))).then(r => r.blob()).then((blob) => { entry.blob = blob })
+    entry.promise.catch(() => { if (fetched === entry) fetched = null })
+    fetched = entry
+    return entry
   }
+  if (route.share && item.size <= SHARE_LIMIT) contents(item)
 
   const render = (current) => {
     facts.replaceChildren(
@@ -30,7 +33,7 @@ export function openItem(app, item) {
       el('span', { text: `${t('from', { name: app.senderName(current) })} · ${dateTime(current.created)}` }),
       el('span', { text: current.pinned ? t('kept') : t('expires', { when: when(current.expires) }) }))
     actions.replaceChildren(...[
-      el('button', { class: 'btn primary', onclick: () => save(current) }, icon('download'), phone() ? t('save') : t('download')),
+      el('button', { class: 'btn primary', onclick: () => save(current) }, icon('download'), t(route.label)),
       current.kind === 'text' && el('button', { class: 'btn', onclick: () => copy(current) }, icon('copy'), t('copy')),
       el('button', { class: 'btn', onclick: () => app.op('pin', { id: current.id, pinned: !current.pinned }).then(render) }, icon('pin'), current.pinned ? t('unpin') : t('pin')),
       el('button', { class: 'btn', onclick: () => rename(current) }, icon('edit'), t('rename')),
@@ -40,31 +43,48 @@ export function openItem(app, item) {
   }
 
   async function save(current) {
+    if (route.share && (route.fallback === 'none' || current.size <= SHARE_LIMIT)) {
+      if (await share(current)) return
+    }
+    if (route.fallback === 'none') {
+      toast(t('save.unsupported'))
+      return
+    }
     try {
       await opened
     } catch (error) {
       toast(t('error', { error: error.message }))
       return
     }
-    if (failed !== null && current.id === item.id) {
-      toast(t('error', { error: failed.message }))
-      return
-    }
-    if (ready !== null && current.id === item.id) {
-      try {
-        await navigator.share({ files: [ready] })
-      } catch (error) {
-        if (error.name !== 'AbortError') toast(t('error', { error: error.message }))
-      }
-      return
-    }
-    if (phone()) {
+    if (route.fallback === 'navigate') {
       location.assign(streamUrl(current.id, true))
       return
     }
     const frame = el('iframe', { src: streamUrl(current.id, true), hidden: true, title: current.name })
     document.body.append(frame)
     setTimeout(() => frame.remove(), 120_000)
+  }
+
+  async function share(current) {
+    const entry = contents(current)
+    if (entry.blob === null) {
+      toast(t('save.preparing'))
+      try {
+        await entry.promise
+      } catch (error) {
+        toast(t('error', { error: error.message }))
+        return true
+      }
+    }
+    const file = new File([entry.blob], current.name, { type: typeOf(current.name, current.type) })
+    if (!navigator.canShare({ files: [file] })) return false
+    try {
+      await navigator.share({ files: [file] })
+    } catch (error) {
+      if (error.name === 'NotAllowedError') toast(t('save.again'))
+      else if (error.name !== 'AbortError') toast(t('error', { error: error.message }))
+    }
+    return true
   }
 
   function copy(current) {
