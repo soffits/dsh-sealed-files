@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Save on iPhone and iPad no longer leaves the app on a full-screen file page with no way back. iPadOS presents itself as a Mac, so it was taking the desktop download path; both now always open the share sheet, and if the file took too long to get ready, a second tap shares it.
+
 ## 0.6.0
 
 - Runs on DSH 0.3 as well as 0.2.2. DSH 0.3 checks the sign-in itself and hands each route the signed-in Peer; `connection.admit` no longer works there, so the panel's files under `/sealed-files/` answered 400. They now take the Peer DSH passes and stay owner-only.
