@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - Save on iPhone and iPad no longer leaves the app on a full-screen file page with no way back. iPadOS presents itself as a Mac, so it was taking the desktop download path; both now always open the share sheet, and if the file took too long to get ready, a second tap shares it.
 
