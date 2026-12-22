@@ -1,6 +1,6 @@
 {
   "name": "@soffits/dsh-sealed-files",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "End-to-end encrypted files and text for DeepSeek Harness: a panel in the Web UI where files are encrypted in the browser, streamed and previewed with seeking, and shared between the people you let in and your assistant.",
   "type": "module",
   "license": "MIT",
@@ -55,7 +55,8 @@
       "inject": [
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-sidebar"
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@soffits/dsh-plugin-sdk"
       ]
     }
   },

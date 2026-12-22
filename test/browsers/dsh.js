@@ -11,6 +11,7 @@ export async function bootDsh(root) {
   const notices = join(root, 'notices.jsonl')
   writeFileSync(join(root, 'notify.mjs'), `import { appendFileSync } from 'node:fs'\nlet d = ''\nprocess.stdin.on('data', c => { d += c })\nprocess.stdin.on('end', () => appendFileSync(${JSON.stringify(notices)}, d))\n`)
   const env = { ...process.env, DSH_HOME: join(root, 'home'), DSH_TELEMETRY_DISABLED: '1', DEEPSEEK_API_KEY: 'sk-placeholder', SEALED_FILES_ASSISTANT: join(repo, 'src/assistant.js') }
+  execFileSync('dsh', ['plugin', '--profile', 'web', 'add', process.env.DSH_PLUGIN_SDK ?? '@soffits/dsh-plugin-sdk'], { env, cwd: root, stdio: 'ignore' })
   execFileSync('dsh', ['plugin', '--profile', 'web', 'add', `link:${repo}`], { env, cwd: root, stdio: 'ignore' })
   execFileSync('dsh', ['plugin', '--profile', 'web', 'add', `link:${join(repo, 'test/fixtures/test-identity')}`], { env, cwd: root, stdio: 'ignore' })
   writeFileSync(join(env.DSH_HOME, 'profiles/web/cordis.patch.yml'), JSON.stringify([{ id: 'sealed-files', config: { stateDir: join(root, 'state'), people: { tester: 'Tester' }, notifyCommand: [process.execPath, join(root, 'notify.mjs')], assistantName: 'Helper', maxFileGb: 1, maxStoreGb: 2, minFreeGb: 0 } }]))

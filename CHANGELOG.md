@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.0
+
+- Uploads and downloads on the DSH page show in the shared transfers card, `ctx.transfers` of [@soffits/dsh-plugin-sdk](https://github.com/soffits/dsh-plugin-sdk) 0.5.0 or later, together with those of other plugins, instead of a second card in the corner. The SDK has to be installed in the profile. The panel's own tab keeps its card.
+
 ## 0.7.0
 
 - "Open full screen" on a PDF now covers the whole window inside the app, with a Back button in the corner (or Escape), and returns to the same place in the file. It used to open a page of its own, which a home-screen app on iPhone or iPad has no way to leave.

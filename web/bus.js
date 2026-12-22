@@ -27,3 +27,20 @@ export function engineLink() {
     close() { clearInterval(timer); channel.close() },
   }
 }
+
+function uploadRecord(key) {
+  return new Promise((done) => {
+    const request = indexedDB.open('sealed-files', 1)
+    request.onerror = () => done(null)
+    request.onsuccess = () => {
+      const get = request.result.transaction('uploads').objectStore('uploads').get(key)
+      get.onsuccess = () => done(get.result)
+      get.onerror = () => done(null)
+    }
+  })
+}
+
+export async function continueUpload(link, job) {
+  const record = await uploadRecord(job.key)
+  if (record?.handle && (await record.handle.requestPermission({ mode: 'read' })) === 'granted') link.send({ type: 'resume', key: job.key })
+}

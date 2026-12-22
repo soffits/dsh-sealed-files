@@ -68,41 +68,79 @@ window.__ModuleLoader__.load({
         h('iframe', { src, title: 'Sealed Files', allow: 'clipboard-write; fullscreen', style: { flex: 1, border: 0, margin: 0, padding: 0, width: '100%', height: '100%', background: 'transparent' } }))
     }
 
-    function mountTransfers(t) {
-      let card = null
-      let live = true
-      const link = document.createElement('link')
-      link.rel = 'stylesheet'
-      link.href = `${app}card.css`
-      document.head.appendChild(link)
-      const beforeUnload = (event) => {
-        if (!card?.wouldLose()) return
-        event.preventDefault()
-        event.returnValue = t('card.leave')
-      }
-      window.addEventListener('beforeunload', beforeUnload)
-      Promise.all([import(`${app}bus.js`), import(`${app}card.js`), import(`${app}i18n.js`)]).then(([bus, cards, words]) => {
-        if (!live) return
-        bus.startEngine(app)
-        card = cards.mountCard({
-          t: (key, vars = {}) => String(t(key)).replace(/\{(\w+)\}/g, (_, name) => (vars[name] ?? `{${name}}`)),
-          bytes: words.bytes,
-          onChange: setMoving,
-          onPick(job) {
-            const input = document.createElement('input')
-            input.type = 'file'
-            input.addEventListener('change', () => {
-              if (input.files.length > 0) card.send({ type: 'enqueue', files: [...input.files], space: job.space, folder: job.folder, kind: job.kind })
-            }, { once: true })
-            input.click()
-          },
+    const STATUS = { sending: 'running' }
+    const pick = (job, link) => {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.addEventListener('change', () => {
+        if (input.files.length > 0) link.send({ type: 'enqueue', files: [...input.files], space: job.space, folder: job.folder, kind: job.kind })
+      }, { once: true })
+      input.click()
+    }
+
+    function createTransfers() {
+      let uploads = []
+      const downloads = new Map()
+      const listeners = new Set()
+      const publish = () => {
+        const sending = [...uploads, ...downloads.values()].filter(job => job.status === 'sending')
+        const total = sending.reduce((sum, job) => sum + job.size, 0)
+        setMoving({
+          active: sending.length > 0 || uploads.some(job => job.status === 'queued'),
+          fraction: total === 0 ? 0 : sending.reduce((sum, job) => sum + job.sent, 0) / total,
         })
-      }, error => console.warn('[sealed-files] transfers: %s', error.message))
-      return () => {
-        live = false
-        window.removeEventListener('beforeunload', beforeUnload)
-        card?.dispose()
-        link.remove()
+        for (const listener of listeners) listener()
+      }
+
+      const transferOf = (job, { link, continueUpload }, t) => {
+        const up = job.kind !== 'download'
+        return {
+          key: job.key, name: job.name, direction: up ? 'up' : 'down', status: STATUS[job.status] ?? job.status,
+          loaded: job.sent, total: job.size, lostOnLeave: up && !job.resumable,
+          note: job.status === 'failed' ? t('card.rowFailed').replace('{error}', () => job.error ?? '') : undefined,
+          actions: up
+            ? {
+                cancel: () => link.send({ type: 'cancel', key: job.key }),
+                retry: () => link.send({ type: 'resume', key: job.key }),
+                resume: job.resumable ? () => continueUpload(link, job) : undefined,
+                pick: () => pick(job, link),
+              }
+            : { dismiss: () => { downloads.delete(job.key); publish() } },
+        }
+      }
+
+      let engine = null
+      return {
+        listen() {
+          let live = true
+          import(`${app}bus.js`).then((bus) => {
+            if (!live) return
+            bus.startEngine(app)
+            const link = bus.engineLink()
+            engine = { link, continueUpload: bus.continueUpload }
+            link.channel.addEventListener('message', ({ data }) => {
+              if (data?.type === 'state') uploads = data.jobs
+              else if (data?.type === 'download') downloads.set(data.job.key, data.job)
+              else return
+              publish()
+              if (data.job?.status === 'done') downloads.delete(data.job.key)
+            })
+          }, error => console.warn('[sealed-files] transfers: %s', error.message))
+          return () => {
+            live = false
+            engine?.link.close()
+            engine = null
+          }
+        },
+        show(feed, t) {
+          const draw = () => { if (engine !== null) feed.set([...uploads, ...downloads.values()].map(job => transferOf(job, engine, t))) }
+          draw()
+          listeners.add(draw)
+          return () => {
+            listeners.delete(draw)
+            feed.dispose()
+          }
+        },
       }
     }
 
@@ -110,6 +148,9 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
+        const transfers = createTransfers()
+        ctx.effect(() => transfers.listen(), 'sealed-files: transfers')
+        ctx.inject(['transfers'], (scope) => { scope.effect(() => transfers.show(scope.transfers.feed(), t), 'sealed-files: transfers card') })
         ctx.effect(() => {
           let live = true
           const disposers = []
@@ -117,7 +158,6 @@ window.__ModuleLoader__.load({
             if (!live) return
             disposers.push(ctx.locale.register(NS, words))
             disposers.push(ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL, locale: NS }, SealedFilesPage)))
-            disposers.push(mountTransfers(t))
             disposers.push(ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: PANEL, order: 13, locale: NS, label: () => t('panel') }, SidebarIcon)))
           }).catch(error => console.warn('[sealed-files] words: %s', error.message))
           return () => {
