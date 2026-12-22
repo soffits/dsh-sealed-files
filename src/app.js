@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,7 +8,7 @@ const APP = `${ROUTE}/app/`
 const here = dirname(fileURLToPath(import.meta.url))
 const WEB = resolve(here, '../web')
 const LOCALE = resolve(here, '../locale')
-const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml' }
+const TYPES = { bcmap: 'application/octet-stream', pfb: 'application/octet-stream', ttf: 'font/ttf', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8', svg: 'image/svg+xml' }
 
 function admit(connection, request, peer) {
   if (peer !== undefined) return { peer }
@@ -46,6 +47,7 @@ function fileFor(path) {
   const rest = path.slice(APP.length)
   if (rest === '' || rest === 'index.html') return resolve(WEB, 'index.html')
   if (/^[a-z][a-z0-9-]*\.(js|css|svg)$/.test(rest)) return resolve(WEB, rest)
+  if (/^pdfjs\/([a-z_]+\/)?[\w-]+\.(js|css|bcmap|pfb|ttf)$/.test(rest)) return resolve(WEB, rest)
   const locale = /^locale\/([a-z]{2,3}(-[a-z0-9]{2,8})*)\.json$/i.exec(rest)
   if (locale) return resolve(LOCALE, `${locale[1].toLowerCase()}.json`)
   return null
@@ -91,9 +93,12 @@ export function createAppHandler({ connection }) {
       return res.end('Not found.')
     }
     const type = TYPES[file.split('.').pop()] ?? 'application/octet-stream'
-    res.writeHead(200, {
+    const etag = `"${createHash('sha256').update(body).digest('base64url')}"`
+    const unchanged = req.headers['if-none-match'] === etag
+    res.writeHead(unchanged ? 304 : 200, {
       'content-type': type,
-      'content-length': body.length,
+      ...(unchanged ? {} : { 'content-length': body.length }),
+      etag,
       'cache-control': 'no-cache, no-transform',
       'content-security-policy': policy(req.headers.host),
       'x-content-type-options': 'nosniff',
@@ -101,6 +106,6 @@ export function createAppHandler({ connection }) {
       'cross-origin-opener-policy': 'same-origin',
       'permissions-policy': 'camera=(), microphone=(), geolocation=()',
     })
-    res.end(req.method === 'HEAD' ? undefined : body)
+    res.end(unchanged || req.method === 'HEAD' ? undefined : body)
   }
 }

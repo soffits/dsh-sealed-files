@@ -65,7 +65,7 @@ window.__ModuleLoader__.load({
         return `${app}#embedded${id ? `&item=${id}` : ''}`
       })
       return h('div', { style: { display: 'flex', width: '100%', height: '100%', minWidth: 0, minHeight: 0 } },
-        h('iframe', { src, title: 'Sealed Files', allow: 'clipboard-write; fullscreen', style: { flex: 1, border: 0, width: '100%', height: '100%', background: 'transparent' } }))
+        h('iframe', { src, title: 'Sealed Files', allow: 'clipboard-write; fullscreen', style: { flex: 1, border: 0, margin: 0, padding: 0, width: '100%', height: '100%', background: 'transparent' } }))
     }
 
     function mountTransfers(t) {

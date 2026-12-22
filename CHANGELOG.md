@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- "Open full screen" on a PDF now covers the whole window inside the app, with a Back button in the corner (or Escape), and returns to the same place in the file. It used to open a page of its own, which a home-screen app on iPhone or iPad has no way to leave.
+- On iPhone, iPad and Android a PDF shows all its pages, with pinch and double tap to zoom and a page count. iOS showed only the first page inside the panel. PDFs with a password ask for it. Desktops keep the browser's own viewer.
+- "Open in a new tab" is not offered in a home-screen app on iPhone and iPad, where there are no tabs and no way back.
+- The panel's files carry an ETag, so opening it again doesn't download what hasn't changed.
+
 ## 0.6.1
 
 - Save on iPhone and iPad no longer leaves the app on a full-screen file page with no way back. iPadOS presents itself as a Mac, so it was taking the desktop download path; both now always open the share sheet, and if the file took too long to get ready, a second tap shares it.

@@ -1,4 +1,5 @@
 import { t } from './i18n.js'
+import { fillWindow } from './platform.js'
 
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag)
@@ -29,6 +30,7 @@ const PATHS = {
   note: 'M12 20h9M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86Z',
   'folder-plus': 'M12 10v6M9 13h6M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
   devices: 'M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8M10 19v-3.96M7 19h5M18 12h4a0 0 0 0 1 0 0v8a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z',
+  full: 'M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7',
   external: 'M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
   x: 'M18 6 6 18M6 6l12 12',
   check: 'M20 6 9 17l-5-5',
@@ -69,21 +71,35 @@ export const iconFor = item => (item.kind === 'text' ? 'text'
 export function sheet({ title, small = false, onClose }) {
   const body = el('div', { class: 'body' })
   const wrap = el('div', { class: 'sheet-wrap', role: 'presentation' })
+  const setFull = (on) => {
+    if (on === panel.classList.contains('full')) return
+    panel.classList.toggle('full', on)
+    back.hidden = !on
+    shut.hidden = on
+    fillWindow(on)
+  }
   const close = () => {
+    setFull(false)
     wrap.remove()
     document.removeEventListener('keydown', onKey)
     onClose?.()
   }
-  const onKey = event => { if (event.key === 'Escape') close() }
+  const onKey = (event) => {
+    if (event.key !== 'Escape' || wrap !== [...document.querySelectorAll('.sheet-wrap')].at(-1)) return
+    if (panel.classList.contains('full')) setFull(false)
+    else close()
+  }
+  const back = el('button', { class: 'btn', hidden: true, onclick: () => setFull(false) }, icon('back'), t('back'))
+  const shut = el('button', { class: 'btn icon', 'aria-label': t('close'), title: t('close'), onclick: close }, icon('x'))
   const heading = el('h2', { text: title })
   const panel = el('div', { class: `sheet${small ? ' small' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-    el('header', {}, heading, el('button', { class: 'btn icon', 'aria-label': t('close'), title: t('close'), onclick: close }, icon('x'))),
+    el('header', {}, back, heading, shut),
     body)
   wrap.append(panel)
   wrap.addEventListener('click', event => { if (event.target === wrap) close() })
   document.addEventListener('keydown', onKey)
   document.body.append(wrap)
-  return { body, close, setTitle: text => { heading.textContent = text } }
+  return { body, close, setFull, setTitle: text => { heading.textContent = text } }
 }
 
 export function menu(anchor, items) {

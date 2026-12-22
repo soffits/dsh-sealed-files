@@ -1,5 +1,6 @@
 import { streamUrl } from './device.js'
-import { saveRoute } from './platform.js'
+import { saveRoute, showsPdf } from './platform.js'
+import { showPdf } from './pdf.js'
 import { typeOf } from './types.js'
 import { bytes, dateTime, t, when } from './i18n.js'
 import { ask, confirmed, copyText, el, icon, sheet, toast } from './ui.js'
@@ -7,7 +8,8 @@ import { ask, confirmed, copyText, el, icon, sheet, toast } from './ui.js'
 const SHARE_LIMIT = 50 * 1024 * 1024
 
 export function openItem(app, item) {
-  const s = sheet({ title: item.name, onClose: () => app.closedItem() })
+  const life = new AbortController()
+  const s = sheet({ title: item.name, onClose: () => { life.abort(); app.closedItem() } })
   const view = el('div', { class: 'view' })
   const facts = el('div', { class: 'facts' })
   const actions = el('div', { class: 'actions' })
@@ -106,8 +108,21 @@ export function openItem(app, item) {
     s.close()
   }
 
+  function pdf(url) {
+    const pages = el('div', { class: 'pages' })
+    view.replaceChildren(pages, el('div', { class: 'actions' }, el('button', { class: 'btn', onclick: () => s.setFull(true) }, icon('full'), t('openFull'))))
+    if (showsPdf()) {
+      pages.append(el('iframe', { src: url, title: 'PDF' }))
+      return
+    }
+    pages.append(el('div', { class: 'hint', text: t('opening') }))
+    showPdf(pages, url, life.signal).catch((error) => {
+      if (!life.signal.aborted) pages.replaceChildren(el('div', { class: 'hint', text: t('error', { error: error.message }) }))
+    })
+  }
+
   render(item)
-  opened.then(() => preview(app, item, view), error => view.replaceChildren(el('div', { class: 'hint', text: t('error', { error: error.message }) })))
+  opened.then(() => preview(app, item, view, pdf), error => view.replaceChildren(el('div', { class: 'hint', text: t('error', { error: error.message }) })))
   return s
 }
 
@@ -119,7 +134,7 @@ async function checked(url) {
 
 const OFFICE = /\.(docx?|xlsx?|pptx?)$/i
 
-function preview(app, item, view) {
+function preview(app, item, view, pdf) {
   const url = streamUrl(item.id)
   const type = typeOf(item.name, item.type)
   if (item.kind === 'text' || type === 'text/plain' || type === 'text/markdown' || type === 'application/json' || type === 'text/csv') {
@@ -133,7 +148,7 @@ function preview(app, item, view) {
   } else if (type.startsWith('audio/')) {
     view.replaceChildren(el('audio', { src: url, controls: true, preload: 'metadata' }))
   } else if (type === 'application/pdf') {
-    pdf(view, url)
+    pdf(url)
   } else if (OFFICE.test(item.name) && app.previews.length > 0) {
     const button = el('button', { class: 'btn', onclick: async () => {
       button.disabled = true
@@ -142,7 +157,7 @@ function preview(app, item, view) {
         const { id } = await app.op('preview', { id: item.id })
         await app.remember({ ...item, id, name: item.name.replace(/\.[^.]+$/, '.pdf'), type: 'application/pdf' })
         await app.prepare(id)
-        pdf(view, streamUrl(id))
+        pdf(streamUrl(id))
       } catch (error) {
         view.replaceChildren(el('div', { class: 'hint', text: t('error', { error: error.message }) }))
       }
@@ -151,9 +166,4 @@ function preview(app, item, view) {
   } else {
     view.replaceChildren(el('div', { class: 'hint', text: t('preview.none') }))
   }
-}
-
-function pdf(view, url) {
-  view.replaceChildren(el('iframe', { src: url, title: 'PDF' }),
-    el('div', { class: 'actions', style: 'padding:8px' }, el('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener' }, icon('external'), t('openFull'))))
 }

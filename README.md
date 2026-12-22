@@ -83,13 +83,13 @@ On iPhone and iPad, open DSH from the Home Screen. Safari deletes a site's stora
 
 ## Browser support
 
-Web Crypto X25519: Safari 17, Chrome 133, Firefox 130, or newer. Service workers must be allowed (private windows may refuse them).
+Web Crypto X25519: Safari 17, Chrome 133, Firefox 130, or newer. Service workers must be allowed (private windows may refuse them). On phones and tablets PDFs are drawn by PDF.js, elsewhere by the browser's own viewer.
 
 ## Development
 
 ```sh
 npm ci
-npm run build     # web/vendor.js, web/sw.js and dist/, all committed
+npm run build     # web/vendor.js, web/sw.js and dist/, all committed, and web/pdfjs/, which is not
 npm run check
 npm test
 npm run test:browsers   # a throwaway DSH home and Chromium; needs `dsh`, ffmpeg and CHROME_PATH
@@ -99,4 +99,4 @@ npm run test:browsers   # a throwaway DSH home and Chromium; needs `dsh`, ffmpeg
 
 ## Licence
 
-MIT. Bundled: [noble-ciphers, noble-curves, noble-hashes, scure-base](https://paulmillr.com/noble/) (MIT), icon shapes from [Lucide](https://lucide.dev) (ISC).
+MIT. Bundled: [PDF.js](https://mozilla.github.io/pdf.js/) (Apache-2.0; its fonts and decoders carry their own licences beside them), [noble-ciphers, noble-curves, noble-hashes, scure-base](https://paulmillr.com/noble/) (MIT), icon shapes from [Lucide](https://lucide.dev) (ISC).
