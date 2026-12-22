@@ -4,7 +4,7 @@ import { bytes, loadWords, t, when } from './i18n.js'
 import { followShellTheme } from './theme.js'
 import { ask, clear, confirmed, el, icon, iconFor, menu, sheet, toast } from './ui.js'
 import { openItem } from './item-view.js'
-import { appleTouch } from './platform.js'
+import { appleTouch, homeScreenApp } from './platform.js'
 import { openDevices } from './devices-view.js'
 import { BUS, engineLink, startEngine } from './bus.js'
 import { mountCard } from './card.js'
@@ -66,7 +66,7 @@ function keyChanged() {
 }
 
 const assistantName = () => state.assistantName || t('from.assistant')
-const iosBrowserTab = () => appleTouch() && !(window.navigator.standalone || (() => { try { return window.parent.navigator.standalone } catch { return false } })())
+const iosBrowserTab = () => appleTouch() && !homeScreenApp()
 
 function enrollScreen(assistantPub) {
   const name = el('input', { class: 'text', value: guessName(), maxlength: '80' })
@@ -256,7 +256,7 @@ function draw() {
   const bar = el('div', { class: 'bar' },
     el('h1', { text: t('title') }),
     el('div', { class: 'grow' }),
-    embedded && el('a', { class: 'btn icon', href: './', target: '_blank', rel: 'noopener', title: t('openTab'), 'aria-label': t('openTab') }, icon('external')),
+    embedded && !homeScreenApp() && el('a', { class: 'btn icon', href: './', target: '_blank', rel: 'noopener', title: t('openTab'), 'aria-label': t('openTab') }, icon('external')),
     devicesButton(index.pending?.length ?? 0),
     newButton)
   const tabs = el('div', { class: 'tabs', role: 'tablist' }, index.spaces.map(space => el('button', { class: 'tab', role: 'tab', 'aria-selected': String(space.id === state.space), onclick: () => { state.space = space.id; state.folder = ''; draw() } }, spaceLabel(space))))

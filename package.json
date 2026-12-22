@@ -1,6 +1,6 @@
 {
   "name": "@soffits/dsh-sealed-files",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "End-to-end encrypted files and text for DeepSeek Harness: a panel in the Web UI where files are encrypted in the browser, streamed and previewed with seeking, and shared between the people you let in and your assistant.",
   "type": "module",
   "license": "MIT",
@@ -35,7 +35,8 @@
     "dist/*",
     "bin/*.js",
     "client.js",
-    "web/*",
+    "web/*.*",
+    "web/pdfjs/**",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -62,7 +63,7 @@
     "build": "node scripts/build.mjs",
     "check": "for f in index.js tools.js client.js scripts/*.mjs src/*.js web/*.js test/*.js bin/*.js; do node --check \"$f\" || exit 1; done",
     "test": "node --test test/*.test.js",
-    "test:browsers": "node scripts/build.mjs && node test/browsers/run.js"
+    "test:browsers": "node scripts/build.mjs && node test/browsers/run.js && node test/browsers/pdf.js"
   },
   "engines": {
     "node": ">=22",
@@ -76,6 +77,7 @@
     "@scure/base": "^2.4.0",
     "age-encryption": "^0.3.1",
     "esbuild": "^0.28.2",
+    "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.65.1"
   },
   "bin": {

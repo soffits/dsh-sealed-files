@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { appleTouch, saveRoute } from '../web/platform.js'
+import { appleTouch, saveRoute, showsPdf } from '../web/platform.js'
 
 const iPhone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
 const iPadDesktopClass = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'
@@ -25,4 +25,12 @@ test('Android shares and falls back to a download, a desktop downloads in place'
   assert.deepEqual(saveRoute({ userAgent: android, maxTouchPoints: 5, canShare }), { share: true, fallback: 'navigate', label: 'save' })
   assert.deepEqual(saveRoute({ userAgent: windows, maxTouchPoints: 0, canShare }), { share: false, fallback: 'frame', label: 'download' })
   assert.deepEqual(saveRoute({ userAgent: iPadDesktopClass, maxTouchPoints: 0, canShare }), { share: false, fallback: 'frame', label: 'download' })
+})
+
+test('the browser shows a PDF itself only where its own viewer shows every page', () => {
+  assert.equal(showsPdf({ userAgent: windows, maxTouchPoints: 0, pdfViewerEnabled: true }), true)
+  assert.equal(showsPdf({ userAgent: iPadDesktopClass, maxTouchPoints: 0, pdfViewerEnabled: true }), true)
+  assert.equal(showsPdf({ userAgent: iPadDesktopClass, maxTouchPoints: 5, pdfViewerEnabled: true }), false)
+  assert.equal(showsPdf({ userAgent: iPhone, maxTouchPoints: 5, pdfViewerEnabled: true }), false)
+  assert.equal(showsPdf({ userAgent: android, maxTouchPoints: 5, pdfViewerEnabled: false }), false)
 })
