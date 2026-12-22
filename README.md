@@ -23,10 +23,11 @@ What the proxy still sees: sizes, timing, random ids, and that someone uses this
 ## Install
 
 ```sh
+dsh plugin --profile web add @soffits/dsh-plugin-sdk
 dsh plugin --profile web add @soffits/dsh-sealed-files
 ```
 
-Then restart DSH. Without a sign-in plugin there is one owner and the panel has no people to map: install a sign-in plugin that provides the `requestIdentity` service, such as [dsh-oidc](https://github.com/soffits/dsh-oidc), and map its user ids to people.
+The [SDK](https://github.com/soffits/dsh-plugin-sdk) draws the card that shows uploads and downloads. Then restart DSH. Without a sign-in plugin there is one owner and the panel has no people to map: install a sign-in plugin that provides the `requestIdentity` service, such as [dsh-oidc](https://github.com/soffits/dsh-oidc), and map its user ids to people.
 
 ## Configure
 

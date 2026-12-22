@@ -1,8 +1,8 @@
-import { engineLink } from './bus.js'
+import { continueUpload, engineLink } from './bus.js'
 
 const LINGER = 6000
 
-export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {} }) {
+export function mountCard({ doc = document, t, bytes, onPick }) {
   const link = engineLink()
   const bus = link.channel
   let uploads = []
@@ -81,7 +81,6 @@ export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {
     const active = list.some(j => j.status === 'sending' || j.status === 'queued')
     if (list.length === 0 || (!active && dismissedAt > Math.max(...list.map(j => j.done ?? Date.now())))) {
       node.hidden = true
-      onChange({ active: false, fraction: 0 })
       return
     }
     node.hidden = false
@@ -109,7 +108,7 @@ export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {
         what.append(bar)
         row.append(what)
         if (job.kind !== 'download') {
-          if (job.status === 'paused' && job.resumable) row.append(button('sfc-btn', t('card.continue'), () => resume(job), t('card.continue')))
+          if (job.status === 'paused' && job.resumable) row.append(button('sfc-btn', t('card.continue'), () => continueUpload(link, job), t('card.continue')))
           if (job.status === 'paused' && !job.resumable) row.append(button('sfc-btn', t('upload.pick'), () => onPick(job), t('upload.pick')))
           if (job.status === 'failed') row.append(button('sfc-btn', t('upload.retry'), () => link.send({ type: 'resume', key: job.key }), t('upload.retry')))
           if (job.status !== 'done') row.append(button('sfc-icon', t('upload.cancel'), () => link.send({ type: 'cancel', key: job.key }), '✕'))
@@ -118,22 +117,6 @@ export function mountCard({ doc = document, t, bytes, onPick, onChange = () => {
       }
       node.append(rows)
     }
-    const moving = list.filter(j => j.status === 'sending' && j.size > 0)
-    const total = moving.reduce((n, j) => n + j.size, 0)
-    onChange({ active, fraction: total === 0 ? 0 : moving.reduce((n, j) => n + j.sent, 0) / total })
-  }
-
-  async function resume(job) {
-    const record = await new Promise((done) => {
-      const request = indexedDB.open('sealed-files', 1)
-      request.onsuccess = () => {
-        const get = request.result.transaction('uploads').objectStore('uploads').get(job.key)
-        get.onsuccess = () => done(get.result)
-        get.onerror = () => done(null)
-      }
-      request.onerror = () => done(null)
-    })
-    if (record?.handle && (await record.handle.requestPermission({ mode: 'read' })) === 'granted') link.send({ type: 'resume', key: job.key })
   }
 
   bus.onmessage = ({ data }) => {
