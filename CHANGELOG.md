@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+
+- Runs on DSH 0.4 as well: `engines.dsh` now ends below 0.5.0 (it ended below 0.4.0, which made DSH 0.4 refuse the plugin). Checked on 0.4.0-rc.1.
+
 ## 0.8.0
 
 - Uploads and downloads on the DSH page show in the shared transfers card, `ctx.transfers` of [@soffits/dsh-plugin-sdk](https://github.com/soffits/dsh-plugin-sdk) 0.5.0 or later, together with those of other plugins, instead of a second card in the corner. The SDK has to be installed in the profile. The panel's own tab keeps its card.
